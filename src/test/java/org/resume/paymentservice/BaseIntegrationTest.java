@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.redisson.api.RedissonClient;
 import org.redisson.spring.starter.RedissonAutoConfiguration;
+import org.resume.paymentservice.service.verification.SmsSender;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,6 +31,9 @@ public abstract class BaseIntegrationTest {
 
     @MockitoBean
     private RedissonClient redissonClient;
+
+    @MockitoBean
+    private SmsSender smsSender;
 
     static final PostgreSQLContainer<?> postgres;
 

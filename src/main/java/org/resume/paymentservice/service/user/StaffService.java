@@ -12,6 +12,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Управляет учётными записями сотрудников и проверяет их пароли.
+ */
 @Service
 @RequiredArgsConstructor
 public class StaffService {
@@ -45,6 +48,9 @@ public class StaffService {
         }
     }
 
+    /**
+     * Проверяет данные для входа и требует заменить временный пароль, даже если он верный.
+     */
     public Staff validateCredentials(String email, String rawPassword) {
         Staff staff = getByEmail(email);
         if (!passwordEncoder.matches(rawPassword, staff.getPassword())) {

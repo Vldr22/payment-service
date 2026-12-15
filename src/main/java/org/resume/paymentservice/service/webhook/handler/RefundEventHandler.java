@@ -17,7 +17,7 @@ public class RefundEventHandler {
     private final PaymentService paymentService;
 
     public void handleRefundSucceeded(String paymentIntentId) {
-        log.info("Processing refund succeeded event for payment: {}", paymentIntentId);
+        log.debug("Processing refund succeeded event for payment: {}", paymentIntentId);
         refundService.updateRefundStatusByPaymentIntentId(paymentIntentId, RefundStatus.SUCCEEDED);
         paymentService.updatePaymentStatus(paymentIntentId, PaymentStatus.REFUNDED);
     }

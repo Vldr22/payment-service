@@ -22,9 +22,12 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 
-import static org.resume.paymentservice.contants.SecurityConstants.PUBLIC_PATHS;
-import static org.resume.paymentservice.utils.ErrorMessages.*;
+import static org.resume.paymentservice.constants.SecurityConstants.PUBLIC_PATHS;
+import static org.resume.paymentservice.constants.ErrorMessages.*;
 
+/**
+ * Аутентифицирует запросы по JWT из cookie и отклоняет недействительные или отозванные токены.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -34,7 +37,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final JwtBlacklistService jwtBlacklistService;
-    private final JwtCookeService jwtCookeService;
+    private final JwtCookieService jwtCookieService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -48,7 +51,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
-        String token = jwtCookeService.extractToken(request);
+        String token = jwtCookieService.extractToken(request);
 
         if (token == null) {
             filterChain.doFilter(request, response);
@@ -73,7 +76,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
 
         } catch (Exception e) {
             sendError(response, TOKEN_INVALID);
-            log.warn("Token validation failed: {}", e.getMessage());
+            log.warn("Token validation failed: {}", e.getClass().getSimpleName());
             return;
         }
 
@@ -88,7 +91,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
                         Collections.singletonList(new SimpleGrantedAuthority(authority))
                 );
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        log.debug("Authenticated: subject={}, authority={}", subject, authority);
+        log.debug("Authenticated: authority={}", authority);
     }
 
     private void sendError(HttpServletResponse response, String message) throws IOException {

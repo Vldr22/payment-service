@@ -16,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Управляет сохранёнными картами пользователя и их привязкой в Stripe.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -26,7 +29,9 @@ public class SavedCardService {
     private final StripeService stripeService;
     private final SubscriptionService subscriptionService;
 
-    @Transactional
+    /**
+     * При первой привязке создаёт клиента Stripe и сохраняет его ID до привязки карты.
+     */
     public SavedCard addCard(User user, String paymentMethodId) {
         checkCardAlreadyExists(user, paymentMethodId);
 
@@ -45,12 +50,14 @@ public class SavedCardService {
         return savedCardRepository.findAllByUser(user);
     }
 
-    @Transactional
+    /**
+     * Отвязывает карту в Stripe и удаляет локальную запись, если на карту не ссылается ни одна подписка.
+     */
     public void removeCard(User user, Long cardId) {
         SavedCard card = getCardByIdAndUser(cardId, user);
 
-        if (subscriptionService.hasActiveSubscriptionByCard(cardId)) {
-            throw AlreadyExistsException.cardLinkedToActiveSubscription(cardId);
+        if (subscriptionService.hasSubscriptionByCard(cardId)) {
+            throw AlreadyExistsException.cardLinkedToSubscription(cardId);
         }
 
         stripeService.removePaymentMethod(card.getStripePaymentMethodId());

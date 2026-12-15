@@ -23,4 +23,10 @@ public record EmployeeResponse(
         @Schema(description = "Временный пароль, возвращается только при создании", example = "aB3xK9mP")
         String tempPassword
 ) {
+
+    @Override
+    public String toString() {
+        return "EmployeeResponse[name=%s, surname=%s, email=%s, role=%s, status=%s, tempPassword=***]"
+                .formatted(name, surname, email, role, status);
+    }
 }

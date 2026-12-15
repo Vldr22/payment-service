@@ -1,7 +1,10 @@
-package org.resume.paymentservice.contants;
+package org.resume.paymentservice.constants;
 
 import lombok.experimental.UtilityClass;
 
+/**
+ * Задаёт общий префикс маршрутов REST API.
+ */
 @UtilityClass
 public class ApiPaths {
 

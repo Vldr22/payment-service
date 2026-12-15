@@ -24,7 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("CardFacadeService — управление картами клиентов")
+@DisplayName("CardFacadeService - управление картами клиентов")
 class CardFacadeServiceTest {
 
     @Mock
@@ -49,34 +49,29 @@ class CardFacadeServiceTest {
                 .create();
     }
 
-    // addCard
-
-    /**
-     * Проверяет добавление карты для текущего пользователя.
-     * Результат маппится в SavedCardResponse с корректными полями.
-     */
     @Test
-    void shouldAddCard_andReturnResponse() {
+    @DisplayName("Возвращает данные добавленной карты")
+    void addCard_shouldReturnSavedCard_whenCardIsAdded() {
+        // given
         AddCardRequest request = new AddCardRequest("pm_test_123");
 
         when(userService.getCurrentUser()).thenReturn(currentUser);
         when(savedCardService.addCard(currentUser, request.paymentMethodId())).thenReturn(card);
 
+        // when
         SavedCardResponse result = cardFacadeService.addCard(request);
 
+        // then
         assertThat(result.id()).isEqualTo(card.getId());
         assertThat(result.last4()).isEqualTo(card.getLast4());
         assertThat(result.brand()).isEqualTo(card.getBrand());
         verify(savedCardService).addCard(currentUser, request.paymentMethodId());
     }
 
-    // getUserCards
-
-    /**
-     * Проверяет что список карт пользователя корректно маппится в список ответов.
-     */
     @Test
-    void shouldReturnUserCards_asMappedResponseList() {
+    @DisplayName("Возвращает сохранённые карты текущего пользователя")
+    void getUserCards_shouldReturnMappedCards_whenUserHasCards() {
+        // given
         SavedCard anotherCard = Instancio.of(SavedCard.class)
                 .set(field(SavedCard::getUser), currentUser)
                 .create();
@@ -84,43 +79,41 @@ class CardFacadeServiceTest {
         when(userService.getCurrentUser()).thenReturn(currentUser);
         when(savedCardService.getUserCards(currentUser)).thenReturn(List.of(card, anotherCard));
 
+        // when
         List<SavedCardResponse> result = cardFacadeService.getUserCards();
 
+        // then
         assertThat(result).hasSize(2);
         assertThat(result.get(0).id()).isEqualTo(card.getId());
         assertThat(result.get(1).id()).isEqualTo(anotherCard.getId());
     }
 
-    // removeCard
-
-    /**
-     * Проверяет что удаление карты делегируется в SavedCardService
-     * с корректным пользователем и ID карты.
-     */
     @Test
-    void shouldRemoveCard_forCurrentUser() {
+    @DisplayName("Передаёт карту на удаление от имени текущего пользователя")
+    void removeCard_shouldDelegateRemoval_whenUserIsAuthenticated() {
+        // given
         when(userService.getCurrentUser()).thenReturn(currentUser);
 
+        // when
         cardFacadeService.removeCard(card.getId());
 
+        // then
         verify(savedCardService).removeCard(currentUser, card.getId());
     }
 
-    // setDefaultCard
-
-    /**
-     * Проверяет установку карты по умолчанию.
-     * Возвращает ответ с флагом defaultCard = true.
-     */
     @Test
-    void shouldSetDefaultCard_andReturnResponse() {
+    @DisplayName("Возвращает карту, установленную по умолчанию")
+    void setDefaultCard_shouldReturnDefaultCard_whenCardIsUpdated() {
+        // given
         card.setDefaultCard(true);
 
         when(userService.getCurrentUser()).thenReturn(currentUser);
         when(savedCardService.setDefaultCard(currentUser, card.getId())).thenReturn(card);
 
+        // when
         SavedCardResponse result = cardFacadeService.setDefaultCard(card.getId());
 
+        // then
         assertThat(result.defaultCard()).isTrue();
         assertThat(result.id()).isEqualTo(card.getId());
         verify(savedCardService).setDefaultCard(currentUser, card.getId());

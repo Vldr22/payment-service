@@ -25,7 +25,7 @@ public class PaymentResponse {
             })
     private String status;
 
-    @Schema(description = "Сумма платежа", example = "1500.00")
+    @Schema(description = "Сумма платежа в минимальных единицах валюты", example = "1500")
     private Long amount;
 
     @Schema(description = "Валюта", example = "USD")

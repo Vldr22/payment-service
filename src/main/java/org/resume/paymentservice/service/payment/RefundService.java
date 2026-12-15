@@ -18,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Управляет заявками на возврат и хранит результаты их обработки.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -49,13 +52,15 @@ public class RefundService {
     }
 
 
-    public void approveRefund(Refund refund, Staff reviewer, String stripeRefundId) {
+    @Transactional
+    public Refund approveRefund(Refund refund, Staff reviewer, String stripeRefundId) {
         refund.setStatus(RefundStatus.APPROVED);
         refund.setStripeRefundId(stripeRefundId);
         refund.setReviewedBy(reviewer);
-        refundRepository.save(refund);
-
-        log.info("Refund approved: id={}, reviewedBy={}", refund.getId(), reviewer.getEmail());
+        Refund approvedRefund = refundRepository.save(refund);
+        log.info("Refund approved: refundId={}, stripeRefundId={}, reviewedBy={}",
+                refund.getId(), stripeRefundId, reviewer.getEmail());
+        return approvedRefund;
     }
 
     public void rejectRefund(Refund refund, Staff reviewer) {
@@ -66,6 +71,9 @@ public class RefundService {
         log.info("Refund rejected: id={}, reviewedBy={}", refund.getId(), reviewer.getEmail());
     }
 
+    /**
+     * Записывает результат возврата для одобренной заявки по идентификатору платежа Stripe.
+     */
     public void updateRefundStatusByPaymentIntentId(String paymentIntentId, RefundStatus status) {
         Refund refund = refundRepository.findByPaymentStripePaymentIntentIdAndStatus(
                 paymentIntentId, RefundStatus.APPROVED
@@ -99,7 +107,7 @@ public class RefundService {
     private void validateNoDuplicateRequest(Payment payment) {
         boolean exists = refundRepository.existsByPaymentIdAndStatusIn(
                 payment.getId(),
-                List.of(RefundStatus.PENDING, RefundStatus.APPROVED)
+                List.of(RefundStatus.PENDING, RefundStatus.APPROVED, RefundStatus.SUCCEEDED)
         );
 
         if (exists) {

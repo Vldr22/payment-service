@@ -1,7 +1,6 @@
 package org.resume.paymentservice.service.facade;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.resume.paymentservice.model.dto.response.RefundDetailResponse;
 import org.resume.paymentservice.model.entity.Refund;
 import org.resume.paymentservice.model.entity.Staff;
@@ -14,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-@Slf4j
+/**
+ * Предоставляет сотрудникам поддержки операции по обработке заявок на возврат.
+ */
 @Service
 @RequiredArgsConstructor
 public class SupportFacadeService {
@@ -30,7 +31,9 @@ public class SupportFacadeService {
                 .toList();
     }
 
-    @Transactional
+    /**
+     * Отправляет запрос на возврат в Stripe. Итоговый статус обновляется по вебхуку.
+     */
     public RefundDetailResponse approveRefund(Long refundId) {
         Staff reviewer = staffService.getCurrentStaff();
         Refund refund = refundService.findById(refundId);
@@ -38,13 +41,13 @@ public class SupportFacadeService {
 
         String stripeRefundId = stripeService.createRefund(
                 refund.getPayment().getStripePaymentIntentId(),
-                refund.getReason()
+                refund.getReason(),
+                refund.getId()
         );
 
-        refundService.approveRefund(refund, reviewer, stripeRefundId);
+        Refund approvedRefund = refundService.approveRefund(refund, reviewer, stripeRefundId);
 
-        log.info("Refund approved: refundId={}, stripeRefundId={}", refundId, stripeRefundId);
-        return toRefundDetailResponse(refund);
+        return toRefundDetailResponse(approvedRefund);
     }
 
     @Transactional
@@ -55,7 +58,6 @@ public class SupportFacadeService {
 
         refundService.rejectRefund(refund, reviewer);
 
-        log.info("Refund rejected: refundId={}", refundId);
         return toRefundDetailResponse(refund);
     }
 

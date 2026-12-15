@@ -1,8 +1,11 @@
 package org.resume.paymentservice.exception;
 
 import lombok.Getter;
-import org.resume.paymentservice.utils.ErrorMessages;
+import org.resume.paymentservice.constants.ErrorMessages;
 
+/**
+ * Обозначает конфликт из-за дубликата или существующей связи между ресурсами.
+ */
 @Getter
 public class AlreadyExistsException extends RuntimeException {
 
@@ -48,9 +51,9 @@ public class AlreadyExistsException extends RuntimeException {
         );
     }
 
-    public static AlreadyExistsException cardLinkedToActiveSubscription(Long cardId) {
+    public static AlreadyExistsException cardLinkedToSubscription(Long cardId) {
         return new AlreadyExistsException(
-                String.format("%s%d", ErrorMessages.CARD_LINKED_TO_ACTIVE_SUBSCRIPTION, cardId),
+                String.format("%s%d", ErrorMessages.CARD_LINKED_TO_SUBSCRIPTION, cardId),
                 String.valueOf(cardId)
         );
     }

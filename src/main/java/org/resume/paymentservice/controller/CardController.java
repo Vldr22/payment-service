@@ -6,12 +6,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.resume.paymentservice.contants.ApiPaths;
+import org.resume.paymentservice.constants.ApiPaths;
 import org.resume.paymentservice.model.dto.CommonResponse;
 import org.resume.paymentservice.model.dto.request.AddCardRequest;
 import org.resume.paymentservice.model.dto.response.SavedCardResponse;
 import org.resume.paymentservice.service.facade.CardFacadeService;
-import org.resume.paymentservice.utils.SuccessMessages;
+import org.resume.paymentservice.constants.SuccessMessages;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -43,9 +43,9 @@ public class CardController {
     }
 
     @Operation(summary = "Удаление карты",
-            description = "Отвязывает карту от аккаунта и удаляет PaymentMethod из Stripe. Нельзя удалить карту привязанную к активной подписке.")
+            description = "Отвязывает карту в Stripe и удаляет её из списка сохранённых карт. Нельзя удалить карту, привязанную к подписке.")
     @ApiResponse(responseCode = "404", description = "Карта не найдена")
-    @ApiResponse(responseCode = "409", description = "Карта привязана к активной подписке")
+    @ApiResponse(responseCode = "409", description = "Карта привязана к подписке")
     @ApiResponse(responseCode = "502", description = "Ошибка на стороне Stripe")
     @DeleteMapping("/{cardId}")
     public CommonResponse<String> removeCard(

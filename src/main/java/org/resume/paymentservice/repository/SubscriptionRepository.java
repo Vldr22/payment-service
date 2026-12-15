@@ -16,12 +16,10 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
 
     Optional<Subscription> findByUserIdAndSubscriptionStatusNot(Long userId, SubscriptionStatus status);
 
-    boolean existsBySavedCardIdAndSubscriptionStatusIn(Long savedCardId, List<SubscriptionStatus> statuses);
+    boolean existsBySavedCardId(Long savedCardId);
 
-    @Query("SELECT s FROM Subscription s " +
-            "JOIN FETCH s.user " +
-            "JOIN FETCH s.savedCard " +
-            "WHERE s.nextBillingDate <= :now AND s.subscriptionStatus IN :statuses")
+    @Query("SELECT s FROM Subscription s JOIN FETCH s.user JOIN FETCH s.savedCard " +
+           "WHERE s.nextBillingDate <= :now AND s.subscriptionStatus IN :statuses")
     List<Subscription> findDueSubscriptions(@Param("now") LocalDateTime now,
                                             @Param("statuses") List<SubscriptionStatus> statuses);
 }

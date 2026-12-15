@@ -1,4 +1,4 @@
-package org.resume.paymentservice.service.sheduler;
+package org.resume.paymentservice.service.scheduler;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,6 +9,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/**
+ * По расписанию запускает обработку подписок, по которым наступил срок списания.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

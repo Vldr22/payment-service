@@ -16,7 +16,7 @@ import org.resume.paymentservice.model.dto.response.TokenResponse;
 import org.resume.paymentservice.model.entity.Staff;
 import org.resume.paymentservice.model.entity.User;
 import org.resume.paymentservice.security.JwtBlacklistService;
-import org.resume.paymentservice.security.JwtCookeService;
+import org.resume.paymentservice.security.JwtCookieService;
 import org.resume.paymentservice.security.JwtService;
 import org.resume.paymentservice.service.facade.AuthFacadeService;
 import org.resume.paymentservice.service.user.StaffService;
@@ -30,7 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("AuthFacadeService — координация аутентификации клиентов и сотрудников")
+@DisplayName("AuthFacadeService - координация аутентификации клиентов и сотрудников")
 class AuthFacadeServiceTest {
 
     private static final String PHONE = "+79001234567";
@@ -50,7 +50,7 @@ class AuthFacadeServiceTest {
     private JwtService jwtService;
 
     @Mock
-    private JwtCookeService jwtCookeService;
+    private JwtCookieService jwtCookieService;
 
     @Mock
     private JwtBlacklistService jwtBlacklistService;
@@ -78,148 +78,135 @@ class AuthFacadeServiceTest {
                 .create();
     }
 
-    // registerClient
-
-    /**
-     * Проверяет регистрацию клиента — номер нормализуется,
-     * пользователь создаётся и возвращается ответ об успехе.
-     */
     @Test
-    void shouldRegisterClient_andReturnClientResponse() {
+    @DisplayName("Регистрирует клиента и возвращает его данные")
+    void registerClient_shouldReturnClient_whenRegistrationSucceeds() {
+        // given
         ClientRegistrationRequest request = new ClientRegistrationRequest(
                 "Иван", "Иванов", "Иванович", PHONE);
 
         when(userService.createClient(any(), any(), any(), any())).thenReturn(user);
 
+        // when
         ClientResponse result = authFacadeService.registerClient(request);
 
+        // then
         assertThat(result).isNotNull();
         assertThat(result.name()).isEqualTo(user.getName());
         verify(userService).createClient(any(), any(), any(), any());
     }
 
-    // sendSmsCode
-
-    /**
-     * Проверяет отправку SMS кода — пользователь должен существовать,
-     * после чего код отправляется на нормализованный номер.
-     */
     @Test
-    void shouldSendSmsCode_whenUserExists() {
+    @DisplayName("Отправляет SMS-код зарегистрированному клиенту")
+    void sendSmsCode_shouldSendCode_whenUserExists() {
+        // given
         SmsCodeRequest request = new SmsCodeRequest(PHONE);
 
         when(userService.getUserByPhone(any())).thenReturn(user);
 
+        // when
         authFacadeService.sendSmsCode(request);
 
+        // then
         verify(verificationCodeService).sendCode(any());
     }
 
-    // verifySmsAndLoginClient
-
-    /**
-     * Проверяет вход клиента по SMS коду:
-     * код верифицируется, генерируется JWT токен и устанавливается в cookie.
-     */
     @Test
-    void shouldLoginClient_afterSmsVerification() {
+    @DisplayName("Выдаёт JWT и устанавливает cookie после проверки SMS-кода")
+    void verifySmsAndLoginClient_shouldIssueTokenAndSetCookie_whenCodeIsValid() {
+        // given
         ClientLoginRequest request = new ClientLoginRequest(PHONE, CODE);
 
         when(userService.getUserByPhone(any())).thenReturn(user);
         when(jwtService.generateToken(any(), any())).thenReturn(TOKEN);
 
+        // when
         TokenResponse result = authFacadeService.verifySmsAndLoginClient(request, httpServletResponse);
 
+        // then
         assertThat(result.token()).isEqualTo(TOKEN);
         verify(verificationCodeService).verifyCode(any(), any());
-        verify(jwtCookeService).setAuthCookie(any(), any());
+        verify(jwtCookieService).setAuthCookie(any(), any());
     }
 
-    // createEmployee
-
-    /**
-     * Проверяет создание сотрудника — генерируется временный пароль,
-     * сотрудник сохраняется и возвращается ответ с его данными.
-     */
     @Test
-    void shouldCreateEmployee_andReturnEmployeeResponse() {
+    @DisplayName("Возвращает данные нового сотрудника и временный пароль")
+    void createEmployee_shouldReturnTemporaryPassword_whenRegistrationSucceeds() {
+        // given
         EmployeeRegistrationRequest request = new EmployeeRegistrationRequest(
                 "Иван", "Иванов", "Иванович", EMAIL);
 
         when(staffService.createEmployee(any(), any(), any(), any(), any())).thenReturn(staff);
 
+        // when
         EmployeeResponse result = authFacadeService.createEmployee(request);
 
+        // then
         assertThat(result).isNotNull();
         assertThat(result.email()).isEqualTo(staff.getEmail());
         assertThat(result.tempPassword()).isNotBlank();
         verify(staffService).createEmployee(any(), any(), any(), any(), any());
     }
 
-    // verifyAndLoginWithEmail
-
-    /**
-     * Проверяет вход сотрудника по email и паролю, — credentials валидируются,
-     * токен генерируется и устанавливается в cookie.
-     */
     @Test
-    void shouldLoginStaff_whenCredentialsValid() {
+    @DisplayName("Выдаёт JWT и устанавливает cookie при входе сотрудника")
+    void verifyAndLoginWithEmail_shouldIssueTokenAndSetCookie_whenCredentialsAreValid() {
+        // given
         SupportLoginRequest request = new SupportLoginRequest(EMAIL, PASSWORD);
 
         when(staffService.validateCredentials(EMAIL, PASSWORD)).thenReturn(staff);
         when(jwtService.generateToken(any(), any())).thenReturn(TOKEN);
 
+        // when
         TokenResponse result = authFacadeService.verifyAndLoginWithEmail(request, httpServletResponse);
 
+        // then
         assertThat(result.token()).isEqualTo(TOKEN);
-        verify(jwtCookeService).setAuthCookie(any(), any());
+        verify(jwtCookieService).setAuthCookie(any(), any());
     }
 
-    // setInitialPassword
-
-    /**
-     * Проверяет установку начального пароля — временный пароль валидируется и заменяется новым.
-     */
     @Test
-    void shouldSetInitialPassword_whenTempPasswordValid() {
+    @DisplayName("Устанавливает первый пароль после проверки временного")
+    void setInitialPassword_shouldSetNewPassword_whenTemporaryPasswordIsValid() {
+        // given
         SetInitialPasswordRequest request = new SetInitialPasswordRequest(EMAIL, PASSWORD, "newPass123");
 
+        // when
         authFacadeService.setInitialPassword(request);
 
+        // then
         verify(staffService).validatePassword(EMAIL, PASSWORD);
         verify(staffService).setInitialPassword(EMAIL, "newPass123");
     }
 
-    // changePassword
-
-    /**
-     * Проверяет смену пароля текущим сотрудником, — старый пароль проходит верификацию и устанавливается новый.
-     */
     @Test
-    void shouldChangePassword_whenOldPasswordValid() {
+    @DisplayName("Меняет пароль после проверки текущего")
+    void changePassword_shouldSetNewPassword_whenOldPasswordIsValid() {
+        // given
         ChangePasswordRequest request = new ChangePasswordRequest(PASSWORD, "newPass123");
 
         when(staffService.getCurrentStaff()).thenReturn(staff);
 
+        // when
         authFacadeService.changePassword(request);
 
+        // then
         verify(staffService).validatePassword(EMAIL, PASSWORD);
         verify(staffService).changePassword(EMAIL, "newPass123");
     }
 
-    // logout
-
-    /**
-     * Проверяет выход из системы — токен добавляется в blacklist и cookie очищается.
-     */
     @Test
-    void shouldLogout_andBlacklistToken() {
+    @DisplayName("Отзывает JWT на оставшийся срок действия и очищает cookie")
+    void logout_shouldRevokeTokenAndClearCookie_whenTokenIsValid() {
+        // given
         when(jwtService.extractTokenId(TOKEN)).thenReturn(TOKEN_ID);
         when(jwtService.calculateTtl(TOKEN)).thenReturn(22L);
 
+        // when
         authFacadeService.logout(TOKEN, httpServletResponse);
 
+        // then
         verify(jwtBlacklistService).addToBlacklist(TOKEN_ID, 22L);
-        verify(jwtCookeService).clearAuthCookie(httpServletResponse);
+        verify(jwtCookieService).clearAuthCookie(httpServletResponse);
     }
 }

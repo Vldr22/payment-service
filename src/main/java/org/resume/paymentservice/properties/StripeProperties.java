@@ -6,6 +6,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+/**
+ * Задаёт ключи Stripe API и секрет для проверки подписей вебхуков.
+ */
 @Getter
 @Validated
 @RequiredArgsConstructor

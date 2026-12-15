@@ -16,4 +16,9 @@ public record ChangePasswordRequest(
         String newPassword
 
 ) {
+
+    @Override
+    public String toString() {
+        return "ChangePasswordRequest[oldPassword=***, newPassword=***]";
+    }
 }

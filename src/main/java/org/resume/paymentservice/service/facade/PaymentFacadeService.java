@@ -24,6 +24,9 @@ import org.springframework.stereotype.Service;
 
 import static org.resume.paymentservice.model.enums.PaymentStatus.mapStripeStatus;
 
+/**
+ * Координирует операции с платежами текущего пользователя и приём заявок на возврат.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -50,6 +53,9 @@ public class PaymentFacadeService {
         return stripeResponse;
     }
 
+    /**
+     * Регистрирует заявку на возврат для рассмотрения сотрудником поддержки.
+     */
     public RefundResponse createRefund(String paymentIntentId, RefundRequest request) {
         User currentUser = userService.getCurrentUser();
         Payment payment = paymentService.findByStripePaymentIntentIdAndUser(paymentIntentId, currentUser);
@@ -107,6 +113,9 @@ public class PaymentFacadeService {
         }
     }
 
+    /**
+     * Запрашивает статус платежа в Stripe и обновляет локальную запись.
+     */
     public PaymentResponse getPaymentStatus(String paymentIntentId) {
         validatePaymentOwner(paymentIntentId);
 

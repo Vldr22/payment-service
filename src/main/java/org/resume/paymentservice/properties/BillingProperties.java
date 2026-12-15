@@ -10,6 +10,9 @@ import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 
+/**
+ * Задаёт стоимость тарифов, валюту и периодичность списаний и повторных попыток.
+ */
 @Getter
 @Validated
 @RequiredArgsConstructor

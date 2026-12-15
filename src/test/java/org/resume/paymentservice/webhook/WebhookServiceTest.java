@@ -24,7 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("WebhookService — обработка входящих webhook событий от Stripe")
+@DisplayName("WebhookService - обработка входящих webhook событий от Stripe")
 class WebhookServiceTest {
 
     private static final String PAYLOAD = "stripe_payload";
@@ -55,67 +55,61 @@ class WebhookServiceTest {
                 .thenReturn(event);
     }
 
-    // createWebhookEvent — успешная обработка
-
-    /**
-     * Проверяет полный happy path: событие проходит верификацию подписи,
-     * сохраняется в БД, передается обработчику и помечается как обработанное.
-     */
     @Test
-    void shouldProcessWebhookEvent_whenValidAndSupported() {
+    @DisplayName("Сохраняет и обрабатывает поддерживаемое событие")
+    void createWebhookEvent_shouldProcessEvent_whenSignatureAndTypeAreValid() {
+        // given
         WebhookEvent webhookEvent = Instancio.create(WebhookEvent.class);
 
         when(event.getType()).thenReturn(SUPPORTED_TYPE);
         when(webhookEventRepository.existsByEventId(EVENT_ID)).thenReturn(false);
         when(webhookEventRepository.findByEventId(EVENT_ID)).thenReturn(Optional.of(webhookEvent));
 
+        // when
         webhookService.createWebhookEvent(PAYLOAD, SIGNATURE_HEADER);
 
+        // then
         verify(webhookEventHandlerRegistry).dispatch(event);
         verify(webhookEventRepository, times(2)).save(any(WebhookEvent.class));
     }
 
-    /**
-     * Неподдерживаемые типы событий игнорируются — не сохраняются и не передается обработчику.
-     * Это нормальное поведение: Stripe шлёт много разных событий.
-     */
     @Test
-    void shouldIgnoreEvent_whenTypeNotSupported() {
+    @DisplayName("Игнорирует событие неподдерживаемого типа")
+    void createWebhookEvent_shouldIgnoreEvent_whenTypeIsUnsupported() {
+        // given
         when(event.getType()).thenReturn(UNSUPPORTED_TYPE);
         when(webhookEventRepository.existsByEventId(EVENT_ID)).thenReturn(false);
 
+        // when
         webhookService.createWebhookEvent(PAYLOAD, SIGNATURE_HEADER);
 
+        // then
         verify(webhookEventRepository, never()).save(any());
         verify(webhookEventHandlerRegistry, never()).dispatch(any());
     }
 
-    // createWebhookEvent — ошибки обработки
-
-    /**
-     * Если событие с таким ID уже обработано — выходим без ошибки и повторно не обрабатываем:
-     * ответ об ошибке заставил бы Stripe повторять доставку трое суток.
-     */
     @Test
-    void shouldIgnoreDuplicateEvent_withoutReprocessing() {
+    @DisplayName("Пропускает повторное событие без повторной обработки")
+    void createWebhookEvent_shouldIgnoreEvent_whenAlreadyProcessed() {
+        // given
         when(webhookEventRepository.existsByEventId(EVENT_ID)).thenReturn(true);
 
+        // when / then
         assertThatNoException().isThrownBy(() -> webhookService.createWebhookEvent(PAYLOAD, SIGNATURE_HEADER));
 
         verify(webhookEventHandlerRegistry, never()).dispatch(any());
         verify(webhookEventRepository, never()).save(any());
     }
 
-    /**
-     * Бросает NotFoundException если webhook событие не найдено в БД
-     * при попытке пометить его как обработанное.
-     */
     @Test
-    void shouldThrowNotFound_whenWebhookEventNotFoundOnMarkProcessed() {
+    @DisplayName("Сообщает об отсутствии события при отметке об обработке")
+    void createWebhookEvent_shouldThrowNotFound_whenEventIsMissingDuringCompletion() {
+        // given
         when(event.getType()).thenReturn(SUPPORTED_TYPE);
         when(webhookEventRepository.existsByEventId(EVENT_ID)).thenReturn(false);
         when(webhookEventRepository.findByEventId(EVENT_ID)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> webhookService.createWebhookEvent(PAYLOAD, SIGNATURE_HEADER))
                 .isInstanceOf(NotFoundException.class);
 

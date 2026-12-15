@@ -10,7 +10,7 @@ import org.resume.paymentservice.model.dto.response.TokenResponse;
 import org.resume.paymentservice.model.entity.Staff;
 import org.resume.paymentservice.model.entity.User;
 import org.resume.paymentservice.security.JwtBlacklistService;
-import org.resume.paymentservice.security.JwtCookeService;
+import org.resume.paymentservice.security.JwtCookieService;
 import org.resume.paymentservice.security.JwtService;
 import org.resume.paymentservice.service.verification.VerificationCodeService;
 import org.resume.paymentservice.service.user.StaffService;
@@ -19,6 +19,9 @@ import org.resume.paymentservice.utils.CodeGenerator;
 import org.resume.paymentservice.utils.PhoneUtils;
 import org.springframework.stereotype.Service;
 
+/**
+ * Координирует регистрацию клиентов, вход, выход и управление паролями сотрудников.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -27,7 +30,7 @@ public class AuthFacadeService {
     private final UserService userService;
     private final StaffService staffService;
     private final JwtService jwtService;
-    private final JwtCookeService jwtCookeService;
+    private final JwtCookieService jwtCookieService;
     private final JwtBlacklistService jwtBlacklistService;
     private final VerificationCodeService verificationCodeService;
 
@@ -35,7 +38,7 @@ public class AuthFacadeService {
     public ClientResponse registerClient(ClientRegistrationRequest request) {
         String normalizedPhone = PhoneUtils.normalize(request.phone());
         User user = createClient(request, normalizedPhone);
-        log.info("Client registered: phone={}", user.getPhone());
+        log.info("Client registered: userId={}", user.getId());
         return toClientResponse(user);
     }
 
@@ -43,7 +46,7 @@ public class AuthFacadeService {
         String normalizedPhone = PhoneUtils.normalize(request.phone());
         userService.getUserByPhone(normalizedPhone);
         verificationCodeService.sendCode(normalizedPhone);
-        log.info("SMS code sent: phone={}", normalizedPhone);
+        log.info("SMS code sent");
     }
 
     public TokenResponse verifySmsAndLoginClient(ClientLoginRequest request, HttpServletResponse response) {
@@ -53,7 +56,7 @@ public class AuthFacadeService {
         User user = userService.getUserByPhone(normalizedPhone);
         TokenResponse tokenResponse = generateUserTokenAndSetCookie(normalizedPhone, user, response);
 
-        log.info("Client logged in: phone={}", normalizedPhone);
+        log.info("Client logged in: userId={}", user.getId());
         return tokenResponse;
     }
 
@@ -90,12 +93,15 @@ public class AuthFacadeService {
     }
 
     // ========== LOGOUT ==============
+    /**
+     * Отзывает JWT до истечения его срока действия и очищает cookie аутентификации.
+     */
     public void logout(String token, HttpServletResponse response) {
         String tokenId = jwtService.extractTokenId(token);
         long ttl = jwtService.calculateTtl(token);
 
         jwtBlacklistService.addToBlacklist(tokenId, ttl);
-        jwtCookeService.clearAuthCookie(response);
+        jwtCookieService.clearAuthCookie(response);
 
         log.info("User logged out, token blacklisted: tokenId={}", tokenId);
     }
@@ -103,13 +109,13 @@ public class AuthFacadeService {
     // ========== HELPERS METHOD ==============
     private TokenResponse generateUserTokenAndSetCookie(String subject, User user, HttpServletResponse response) {
         String token = jwtService.generateToken(subject, user.getRole());
-        jwtCookeService.setAuthCookie(response, token);
+        jwtCookieService.setAuthCookie(response, token);
         return new TokenResponse(token);
     }
 
     private TokenResponse generateStaffTokenAndSetCookie(String subject, Staff staff, HttpServletResponse response) {
         String token = jwtService.generateToken(subject, staff.getRole());
-        jwtCookeService.setAuthCookie(response, token);
+        jwtCookieService.setAuthCookie(response, token);
         return new TokenResponse(token);
     }
 

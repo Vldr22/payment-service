@@ -10,10 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("PaymentStatus - граф допустимых переходов")
 class PaymentStatusTest {
 
-    /**
-     * Из рабочих статусов Stripe может вернуть платёж в любой другой рабочий или финальный,
-     * кроме возврата: он делается только с успешного платежа.
-     */
+    @DisplayName("Разрешает допустимые переходы между статусами платежа")
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({
             "PENDING, PROCESSING",
@@ -33,14 +30,15 @@ class PaymentStatusTest {
 
             "SUCCEEDED, REFUNDED"
     })
-    void shouldAllowTransition(PaymentStatus from, PaymentStatus target) {
-        assertThat(from.isPossibleTransitionTo(target)).isTrue();
+    void isPossibleTransitionTo_shouldReturnTrue_whenTransitionIsAllowed(PaymentStatus from, PaymentStatus target) {
+        // when
+        boolean allowed = from.isPossibleTransitionTo(target);
+
+        // then
+        assertThat(allowed).isTrue();
     }
 
-    /**
-     * Возврат недостижим из рабочих статусов, успешный платёж не откатывается назад,
-     * отменённый и возвращённый - финальные. Переход в себя переходом не считается.
-     */
+    @DisplayName("Запрещает недопустимые переходы и повтор текущего статуса")
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({
             "PENDING, PENDING",
@@ -71,8 +69,12 @@ class PaymentStatusTest {
             "REFUNDED, CANCELED",
             "REFUNDED, REFUNDED"
     })
-    void shouldRejectTransition(PaymentStatus from, PaymentStatus target) {
-        assertThat(from.isPossibleTransitionTo(target)).isFalse();
+    void isPossibleTransitionTo_shouldReturnFalse_whenTransitionIsForbidden(PaymentStatus from, PaymentStatus target) {
+        // when
+        boolean allowed = from.isPossibleTransitionTo(target);
+
+        // then
+        assertThat(allowed).isFalse();
     }
 
 }

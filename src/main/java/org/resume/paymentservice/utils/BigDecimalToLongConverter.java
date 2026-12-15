@@ -5,6 +5,9 @@ import jakarta.persistence.Converter;
 
 import java.math.BigDecimal;
 
+/**
+ * Преобразует денежные суммы в целое число минорных единиц для хранения в БД.
+ */
 @Converter
 public class BigDecimalToLongConverter implements AttributeConverter<BigDecimal, Long> {
 

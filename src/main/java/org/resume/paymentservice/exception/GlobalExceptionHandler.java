@@ -18,6 +18,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Преобразует исключения при обработке запросов в ответы REST API.
+ */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -71,7 +74,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(WebhookProcessingException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public CommonResponse<Void> handleWebhookProcessing(WebhookProcessingException e) {
-        log.error("Webhook processing failed: eventId={}, reason={}", e.getEventId(), e.getMessage());
+        log.warn("Webhook rejected: eventId={}, reason={}", e.getEventId(), e.getMessage());
         return errorResponse(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
@@ -137,7 +140,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public CommonResponse<Void> handleDataIntegrity(DataIntegrityViolationException e) {
-        log.error("Data integrity violation: {}", e.getMessage());
+        log.warn("Request rejected due to a data integrity conflict");
         return errorResponse(HttpStatus.CONFLICT, "Data conflict. Please check your request.");
     }
 

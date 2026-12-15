@@ -13,6 +13,7 @@ import org.resume.paymentservice.exception.VerificationException;
 import org.resume.paymentservice.properties.VerificationProperties;
 import org.resume.paymentservice.service.verification.SmsSender;
 import org.resume.paymentservice.service.verification.VerificationCodeService;
+import org.resume.paymentservice.constants.ErrorMessages;
 
 import java.time.Duration;
 
@@ -60,81 +61,100 @@ class VerificationCodeServiceTest {
         when(redissonClient.getAtomicLong(ATTEMPTS_KEY)).thenReturn(attempts);
     }
 
-    // sendCode
-
-    /**
-     * Проверяет что код сохраняется в Redis с настроенным TTL.
-     */
     @Test
-    void shouldSendCode_andStoreInRedisWithTtl() {
+    @DisplayName("Сохраняет SMS-код в Redis с ограниченным сроком действия")
+    void sendCode_shouldStoreCodeWithTtl_whenRecipientIsNotLocked() {
+        // given
         givenBucket();
 
+        // when
         verificationCodeService.sendCode(PHONE);
 
+        // then
         verify(bucket).set(anyString(), eq(Duration.ofSeconds(CODE_TTL_SECONDS)));
     }
 
-    /**
-     * Проверяет что код уходит в канал доставки, а не остаётся только в Redis.
-     */
     @Test
-    void shouldPassCodeToSmsSender() {
+    @DisplayName("Передаёт SMS-код и номер получателя отправителю")
+    void sendCode_shouldSendCodeToRecipient_whenRecipientIsNotLocked() {
+        // given
         givenBucket();
 
+        // when
         verificationCodeService.sendCode(PHONE);
 
+        // then
         verify(smsSender).send(eq(PHONE), anyString());
     }
 
-    /**
-     * Новый код не выдаётся, пока номер заблокирован после исчерпания попыток.
-     */
     @Test
-    void shouldRefuseNewCode_whenAttemptsExceeded() {
+    @DisplayName("Запрещает выдачу кода при исчерпании попыток")
+    void sendCode_shouldRejectNewCode_whenAttemptsAreExhausted() {
+        // given
         when(attempts.get()).thenReturn((long) MAX_ATTEMPTS);
 
+        // when / then
         assertThatThrownBy(() -> verificationCodeService.sendCode(PHONE))
                 .isInstanceOf(VerificationException.class);
 
         verify(smsSender, never()).send(anyString(), anyString());
     }
 
-    // verifyCode
-
-    /**
-     * Проверяет успешную верификацию: код и счётчик промахов удаляются.
-     */
     @Test
-    void shouldVerifyCode_andClearRedis() {
+    @DisplayName("Успешное погашение кода сбрасывает счётчик попыток")
+    void verifyCode_shouldClearAttempts_whenCodeConsumed() {
+        // given
         givenBucket();
         when(bucket.get()).thenReturn(VALID_CODE);
+        when(bucket.compareAndSet(VALID_CODE, null)).thenReturn(true);
 
+        // when
         verificationCodeService.verifyCode(PHONE, VALID_CODE);
 
-        verify(bucket).delete();
+        // then
         verify(attempts).delete();
     }
 
-    /**
-     * Бросает VerificationException если код в Redis истёк или не существует.
-     */
     @Test
-    void shouldThrowVerificationException_whenCodeExpired() {
+    @DisplayName("Из двух запросов, прочитавших один код, проходит только первый")
+    void verifyCode_shouldRejectSecondRequest_whenBothReadSameCode() {
+        // given
+        givenBucket();
+        when(bucket.get()).thenReturn(VALID_CODE);
+        when(bucket.compareAndSet(VALID_CODE, null)).thenReturn(true, false);
+
+        // when
+        verificationCodeService.verifyCode(PHONE, VALID_CODE);
+
+        // then
+        assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
+                .isInstanceOf(VerificationException.class)
+                .hasMessage(ErrorMessages.SMS_CODE_EXPIRED + PHONE);
+        verify(attempts).delete();
+        verify(attempts, never()).incrementAndGet();
+        verify(bucket, never()).delete();
+    }
+
+    @Test
+    @DisplayName("Отклоняет истёкший код")
+    void verifyCode_shouldRejectCode_whenCodeHasExpired() {
+        // given
         givenBucket();
         when(bucket.get()).thenReturn(null);
 
+        // when / then
         assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
                 .isInstanceOf(VerificationException.class);
     }
 
-    /**
-     * Промах увеличивает счётчик и продлевает окно блокировки.
-     */
     @Test
-    void shouldCountFailedAttempt_whenCodeInvalid() {
+    @DisplayName("Учитывает попытку ввода неверного кода")
+    void verifyCode_shouldCountFailedAttempt_whenCodeDoesNotMatch() {
+        // given
         givenBucket();
         when(bucket.get()).thenReturn("999999");
 
+        // when / then
         assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
                 .isInstanceOf(VerificationException.class);
 
@@ -142,28 +162,29 @@ class VerificationCodeServiceTest {
         verify(attempts).expire(Duration.ofMinutes(LOCKOUT_MINUTES));
     }
 
-    /**
-     * Последний промах гасит код, чтобы новым запросом его нельзя было добрать.
-     */
     @Test
-    void shouldDeleteCode_whenLastAttemptFailed() {
+    @DisplayName("При исчерпании попыток погашается только проверенный код")
+    void verifyCode_shouldExpireOnlyCheckedCode_whenLastAttemptFailed() {
+        // given
         givenBucket();
-        when(bucket.get()).thenReturn("999999");
+        when(bucket.get()).thenReturn(VALID_CODE);
         when(attempts.incrementAndGet()).thenReturn((long) MAX_ATTEMPTS);
 
-        assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
+        // when / then
+        assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, "999999"))
                 .isInstanceOf(VerificationException.class);
 
-        verify(bucket).delete();
+        verify(bucket).compareAndSet(VALID_CODE, null);
+        verify(bucket, never()).delete();
     }
 
-    /**
-     * Проверка кода недоступна, пока номер заблокирован.
-     */
     @Test
-    void shouldRefuseVerification_whenAttemptsExceeded() {
+    @DisplayName("Блокирует проверку кода при исчерпании попыток")
+    void verifyCode_shouldRejectVerification_whenAttemptsAreExhausted() {
+        // given
         when(attempts.get()).thenReturn((long) MAX_ATTEMPTS);
 
+        // when / then
         assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
                 .isInstanceOf(VerificationException.class);
 

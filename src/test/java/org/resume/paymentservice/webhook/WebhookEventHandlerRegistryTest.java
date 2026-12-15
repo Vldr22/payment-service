@@ -13,16 +13,13 @@ import java.util.List;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("WebhookEventHandlerRegistry — маршрутизация событий по обработчикам")
+@DisplayName("WebhookEventHandlerRegistry - маршрутизация событий по обработчикам")
 class WebhookEventHandlerRegistryTest {
 
-    // dispatch — handler найден
-
-    /**
-     * Проверяет что событие передаётся нужному обработчику по типу события.
-     */
     @Test
-    void shouldDispatchEvent_toMatchingHandler() {
+    @DisplayName("Передаёт событие обработчику указанного типа")
+    void dispatch_shouldDelegateEvent_whenMatchingHandlerExists() {
+        // given
         WebhookEventHandler handler = mock(WebhookEventHandler.class);
         when(handler.getEventType()).thenReturn("payment_intent.succeeded");
 
@@ -30,19 +27,17 @@ class WebhookEventHandlerRegistryTest {
         when(event.getType()).thenReturn("payment_intent.succeeded");
 
         WebhookEventHandlerRegistry registry = new WebhookEventHandlerRegistry(List.of(handler));
+        // when
         registry.dispatch(event);
 
+        // then
         verify(handler).handle(event);
     }
 
-    // dispatch — handler не найден
-
-    /**
-     * Если для типа события нет обработчика — ничего не происходит,
-     * исключений не бросается.
-     */
     @Test
-    void shouldSkipDispatch_whenNoHandlerFound() {
+    @DisplayName("Пропускает событие без подходящего обработчика")
+    void dispatch_shouldSkipEvent_whenMatchingHandlerIsMissing() {
+        // given
         WebhookEventHandler handler = mock(WebhookEventHandler.class);
         when(handler.getEventType()).thenReturn("payment_intent.succeeded");
 
@@ -50,8 +45,10 @@ class WebhookEventHandlerRegistryTest {
         when(event.getType()).thenReturn("customer.created");
 
         WebhookEventHandlerRegistry registry = new WebhookEventHandlerRegistry(List.of(handler));
+        // when
         registry.dispatch(event);
 
+        // then
         verify(handler, never()).handle(any());
     }
 }

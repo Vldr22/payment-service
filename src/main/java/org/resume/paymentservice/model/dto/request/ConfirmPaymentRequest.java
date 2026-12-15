@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 
 public record ConfirmPaymentRequest(
 
-        @Schema(description = "Stripe PaymentMethod ID полученный от Stripe.js", example ="pi_3T4hhvtestyBFap60Hso8KXt")
+        @Schema(description = "Идентификатор PaymentMethod, полученный от Stripe.js", example = "pm_1ExampleCard")
         @NotBlank(message = "Payment method is required")
         String paymentMethod,
 

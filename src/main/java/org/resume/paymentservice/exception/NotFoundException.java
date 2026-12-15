@@ -1,8 +1,11 @@
 package org.resume.paymentservice.exception;
 
 import lombok.Getter;
-import org.resume.paymentservice.utils.ErrorMessages;
+import org.resume.paymentservice.constants.ErrorMessages;
 
+/**
+ * Обозначает отсутствие ресурса, необходимого для выполнения операции.
+ */
 @Getter
 public class NotFoundException extends RuntimeException {
 

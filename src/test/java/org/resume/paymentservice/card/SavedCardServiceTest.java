@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -26,12 +27,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.instancio.Select.field;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SavedCardService — операции управления сохранёнными картами")
+@DisplayName("SavedCardService - операции управления сохранёнными картами")
 class SavedCardServiceTest {
 
     private static final String PAYMENT_METHOD_ID = "pm_test_123";
@@ -68,33 +70,29 @@ class SavedCardServiceTest {
                 .create();
     }
 
-    // addCard
-
-    /**
-     * Проверяет успешное добавление карты когда Stripe Customer уже существует.
-     * Карта сохраняется с данными полученными от Stripe.
-     */
     @Test
-    void shouldAddCard_whenCustomerAlreadyExists() {
+    @DisplayName("Сохраняет данные карты для существующего клиента Stripe")
+    void addCard_shouldSaveCard_whenStripeCustomerExists() {
+        // given
         SavedCardData cardData = new SavedCardData(PAYMENT_METHOD_ID, "4242", "visa", (short) 12, (short) 26);
 
         when(savedCardRepository.existsByStripePaymentMethodIdAndUser(PAYMENT_METHOD_ID, user)).thenReturn(false);
         when(stripeService.addPaymentMethod(STRIPE_CUSTOMER_ID, PAYMENT_METHOD_ID)).thenReturn(cardData);
 
+        // when
         SavedCard result = savedCardService.addCard(user, PAYMENT_METHOD_ID);
 
+        // then
         assertThat(result.getLast4()).isEqualTo("4242");
         assertThat(result.getBrand()).isEqualTo("visa");
         assertThat(result.getUser()).isEqualTo(user);
-        verify(savedCardRepository).save(any(SavedCard.class));
+        verify(savedCardRepository).save(result);
     }
 
-    /**
-     * Если у пользователя нет Stripe Customer ID — создаём нового Customer в Stripe,
-     * обновляем пользователя и добавляем карту.
-     */
     @Test
-    void shouldCreateStripeCustomer_whenNotExists() {
+    @DisplayName("Сохраняет ID нового клиента Stripe до привязки карты")
+    void addCard_shouldCreateStripeCustomer_whenCustomerIdIsMissing() {
+        // given
         SavedCardData cardData = new SavedCardData(PAYMENT_METHOD_ID, "4242", "visa", (short) 12, (short) 26);
 
         user = Instancio.of(User.class)
@@ -105,62 +103,65 @@ class SavedCardServiceTest {
         when(stripeService.createCustomer(any(), any())).thenReturn(STRIPE_CUSTOMER_ID);
         when(stripeService.addPaymentMethod(STRIPE_CUSTOMER_ID, PAYMENT_METHOD_ID)).thenReturn(cardData);
 
+        // when
         savedCardService.addCard(user, PAYMENT_METHOD_ID);
 
-        verify(stripeService).createCustomer(any(), any());
-        verify(userService).updateStripeCustomerId(user, STRIPE_CUSTOMER_ID);
+        // then
+        InOrder stripeSetup = inOrder(stripeService, userService);
+        stripeSetup.verify(stripeService).createCustomer(any(), any());
+        stripeSetup.verify(userService).updateStripeCustomerId(user, STRIPE_CUSTOMER_ID);
+        stripeSetup.verify(stripeService).addPaymentMethod(STRIPE_CUSTOMER_ID, PAYMENT_METHOD_ID);
     }
 
-    /**
-     * Нельзя добавить карту которая уже привязана к этому пользователю.
-     */
     @Test
-    void shouldThrowAlreadyExists_whenCardAlreadyAdded() {
+    @DisplayName("Отклоняет повторное добавление карты до вызова Stripe")
+    void addCard_shouldRejectDuplicate_whenCardAlreadyExists() {
+        // given
         when(savedCardRepository.existsByStripePaymentMethodIdAndUser(PAYMENT_METHOD_ID, user)).thenReturn(true);
 
+        // when / then
         assertThatThrownBy(() -> savedCardService.addCard(user, PAYMENT_METHOD_ID))
                 .isInstanceOf(AlreadyExistsException.class);
 
         verify(stripeService, never()).addPaymentMethod(any(), any());
     }
 
-    // getUserCards
-
-    /** Возвращает список всех карт пользователя. */
     @Test
-    void shouldReturnUserCards() {
+    @DisplayName("Возвращает сохранённые карты пользователя")
+    void getUserCards_shouldReturnCards_whenUserHasSavedCards() {
+        // given
         when(savedCardRepository.findAllByUser(user)).thenReturn(List.of(card));
 
+        // when
         List<SavedCard> result = savedCardService.getUserCards(user);
 
+        // then
         assertThat(result).hasSize(1).contains(card);
     }
 
-    // removeCard
-
-    /**
-     * Проверяет успешное удаление карты — карта отвязывается от Stripe
-     * и удаляется из БД.
-     */
     @Test
-    void shouldRemoveCard_whenNoActiveSubscription() {
+    @DisplayName("Отвязывает карту в Stripe и удаляет её из БД, если она не связана с подпиской")
+    void removeCard_shouldDetachAndDeleteCard_whenNoSubscriptionReferencesIt() {
+        // given
         when(savedCardRepository.findByIdAndUser(card.getId(), user)).thenReturn(Optional.of(card));
-        when(subscriptionService.hasActiveSubscriptionByCard(card.getId())).thenReturn(false);
+        when(subscriptionService.hasSubscriptionByCard(card.getId())).thenReturn(false);
 
+        // when
         savedCardService.removeCard(user, card.getId());
 
+        // then
         verify(stripeService).removePaymentMethod(card.getStripePaymentMethodId());
         verify(savedCardRepository).delete(card);
     }
 
-    /**
-     * Нельзя удалить карту если к ней привязана активная подписка.
-     */
     @Test
-    void shouldThrowAlreadyExists_whenCardLinkedToSubscription() {
+    @DisplayName("Запрещает удаление карты, если на неё ссылается подписка")
+    void removeCard_shouldRejectDeletion_whenSubscriptionReferencesCard() {
+        // given
         when(savedCardRepository.findByIdAndUser(card.getId(), user)).thenReturn(Optional.of(card));
-        when(subscriptionService.hasActiveSubscriptionByCard(card.getId())).thenReturn(true);
+        when(subscriptionService.hasSubscriptionByCard(card.getId())).thenReturn(true);
 
+        // when / then
         assertThatThrownBy(() -> savedCardService.removeCard(user, card.getId()))
                 .isInstanceOf(AlreadyExistsException.class);
 
@@ -168,40 +169,41 @@ class SavedCardServiceTest {
         verify(savedCardRepository, never()).delete(any());
     }
 
-    // setDefaultCard
-
-    /**
-     * Проверяет установку карты по умолчанию — сбрасывается предыдущая
-     * и устанавливается новая.
-     */
     @Test
-    void shouldSetDefaultCard_andResetPrevious() {
+    @DisplayName("Сбрасывает прежнюю карту по умолчанию и устанавливает новую")
+    void setDefaultCard_shouldReplaceDefault_whenCardBelongsToUser() {
+        // given
         when(savedCardRepository.findByIdAndUser(card.getId(), user)).thenReturn(Optional.of(card));
 
+        // when
         SavedCard result = savedCardService.setDefaultCard(user, card.getId());
 
+        // then
         assertThat(result.isDefaultCard()).isTrue();
         verify(savedCardRepository).resetDefaultCard(user);
         verify(savedCardRepository).setDefaultCard(card.getId(), user);
     }
 
-    // getCardByIdAndUser
-
-    /** Возвращает карту по ID если она принадлежит пользователю. */
     @Test
-    void shouldReturnCard_whenBelongsToUser() {
+    @DisplayName("Возвращает карту, принадлежащую пользователю")
+    void getCardByIdAndUser_shouldReturnCard_whenCardBelongsToUser() {
+        // given
         when(savedCardRepository.findByIdAndUser(card.getId(), user)).thenReturn(Optional.of(card));
 
+        // when
         SavedCard result = savedCardService.getCardByIdAndUser(card.getId(), user);
 
+        // then
         assertThat(result).isEqualTo(card);
     }
 
-    /** Бросает NotFoundException если карта не найдена или принадлежит другому пользователю. */
     @Test
-    void shouldThrowNotFound_whenCardNotFound() {
+    @DisplayName("Возвращает ошибку, если карта пользователя не найдена")
+    void getCardByIdAndUser_shouldThrowNotFound_whenNoCardMatches() {
+        // given
         when(savedCardRepository.findByIdAndUser(card.getId(), user)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> savedCardService.getCardByIdAndUser(card.getId(), user))
                 .isInstanceOf(NotFoundException.class);
     }

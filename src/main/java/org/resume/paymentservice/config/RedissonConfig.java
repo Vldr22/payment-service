@@ -9,6 +9,9 @@ import org.resume.paymentservice.properties.RedisProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Настраивает клиент Redisson для работы с Redis.
+ */
 @Configuration
 @RequiredArgsConstructor
 public class RedissonConfig {

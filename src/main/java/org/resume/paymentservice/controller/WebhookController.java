@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.resume.paymentservice.contants.ApiPaths;
+import org.resume.paymentservice.constants.ApiPaths;
 import org.resume.paymentservice.service.webhook.WebhookService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -37,8 +37,8 @@ public class WebhookController {
                     Неизвестные типы событий игнорируются.
                     Формат payload: [Stripe Events API](https://docs.stripe.com/api/events)
                     """)
-    @ApiResponse(responseCode = "200", description = "Событие успешно обработано")
-    @ApiResponse(responseCode = "400", description = "Невалидная подпись или дублирующееся событие")
+    @ApiResponse(responseCode = "200", description = "Событие обработано или пропущено при повторной доставке либо неподдерживаемом типе")
+    @ApiResponse(responseCode = "400", description = "Некорректная подпись или не удалось прочитать данные события")
     @SecurityRequirements
     @PostMapping("/stripe")
     public ResponseEntity<Void> stripe(

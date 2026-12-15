@@ -3,7 +3,7 @@ package org.resume.paymentservice.service.webhook.handler;
 import com.stripe.model.Charge;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
-import org.resume.paymentservice.contants.BillingConstants;
+import org.resume.paymentservice.constants.BillingConstants;
 import org.resume.paymentservice.exception.WebhookProcessingException;
 
 public interface WebhookEventHandler {

@@ -4,6 +4,9 @@ import lombok.experimental.UtilityClass;
 
 import java.security.SecureRandom;
 
+/**
+ * Генерирует случайные пароли и коды подтверждения с помощью {@link SecureRandom}.
+ */
 @UtilityClass
 public class CodeGenerator {
 

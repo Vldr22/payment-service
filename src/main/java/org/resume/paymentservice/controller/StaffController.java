@@ -4,11 +4,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.resume.paymentservice.contants.ApiPaths;
+import org.resume.paymentservice.constants.ApiPaths;
 import org.resume.paymentservice.model.dto.CommonResponse;
 import org.resume.paymentservice.model.dto.request.ChangePasswordRequest;
 import org.resume.paymentservice.service.facade.AuthFacadeService;
-import org.resume.paymentservice.utils.SuccessMessages;
+import org.resume.paymentservice.constants.SuccessMessages;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Staff")

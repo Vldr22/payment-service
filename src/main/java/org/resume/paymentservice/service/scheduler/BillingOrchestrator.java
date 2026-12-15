@@ -1,9 +1,9 @@
-package org.resume.paymentservice.service.sheduler;
+package org.resume.paymentservice.service.scheduler;
 
 import com.stripe.model.PaymentIntent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.resume.paymentservice.contants.BillingConstants;
+import org.resume.paymentservice.constants.BillingConstants;
 import org.resume.paymentservice.model.dto.data.BillingChargeData;
 import org.resume.paymentservice.model.entity.BillingAttempt;
 import org.resume.paymentservice.model.entity.Subscription;
@@ -15,6 +15,9 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 
+/**
+ * Координирует списание по подписке и запись попытки в БД.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

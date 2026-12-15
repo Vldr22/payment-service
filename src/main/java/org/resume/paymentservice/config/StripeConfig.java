@@ -6,6 +6,9 @@ import org.resume.paymentservice.properties.StripeProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Инициализирует Stripe SDK с секретным ключом из настроек приложения.
+ */
 @Slf4j
 @Configuration
 public class StripeConfig {

@@ -4,7 +4,6 @@ import com.stripe.exception.SignatureVerificationException;
 import com.stripe.model.Event;
 import com.stripe.net.Webhook;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.resume.paymentservice.exception.WebhookProcessingException;
 import org.resume.paymentservice.properties.StripeProperties;
 import org.springframework.stereotype.Component;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Component;
  * Проверяет, что событие пришло от Stripe. Эндпоинт webhook открыт для всех,
  * поэтому подпись здесь единственная аутентификация.
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class StripeSignatureVerifier {
@@ -30,7 +28,6 @@ public class StripeSignatureVerifier {
                     stripeProperties.getWebhookSecret()
             );
         } catch (SignatureVerificationException e) {
-            log.error("Invalid webhook signature");
             throw WebhookProcessingException.byInvalidSignature(UNKNOWN);
         }
     }

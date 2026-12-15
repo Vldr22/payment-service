@@ -10,24 +10,36 @@ import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
 
-import static org.resume.paymentservice.contants.SecurityConstants.COOKIE_NAME;
+import static org.resume.paymentservice.constants.SecurityConstants.COOKIE_NAME;
 
+/**
+ * Управляет cookie, в которой передаётся JWT.
+ */
 @Service
 @RequiredArgsConstructor
-public class JwtCookeService {
+public class JwtCookieService {
 
     private final JwtProperties jwtProperties;
 
+    /**
+     * Добавляет HttpOnly cookie со сроком действия из настроек JWT.
+     */
     public void setAuthCookie(HttpServletResponse response, String token) {
         ResponseCookie cookie = buildCookie(token, jwtProperties.getExpirationSeconds());
         response.addHeader("Set-Cookie", cookie.toString());
     }
 
+    /**
+     * Отправляет cookie с нулевым сроком действия, чтобы браузер её удалил.
+     */
     public void clearAuthCookie(HttpServletResponse response) {
         ResponseCookie cookie = buildCookie("", 0);
         response.addHeader("Set-Cookie", cookie.toString());
     }
 
+    /**
+     * Читает JWT из cookie запроса. Возвращает {@code null}, если cookie отсутствует.
+     */
     public String extractToken(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {

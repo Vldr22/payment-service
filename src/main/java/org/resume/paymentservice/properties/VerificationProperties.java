@@ -6,6 +6,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+/**
+ * Задаёт срок действия SMS-кодов, лимит попыток и длительность блокировки.
+ */
 @Getter
 @Validated
 @RequiredArgsConstructor

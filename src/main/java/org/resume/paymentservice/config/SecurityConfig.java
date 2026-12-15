@@ -13,10 +13,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-import static org.resume.paymentservice.contants.ApiPaths.API_V1;
-import static org.resume.paymentservice.contants.SecurityConstants.*;
+import static org.resume.paymentservice.constants.ApiPaths.API_V1;
+import static org.resume.paymentservice.constants.SecurityConstants.*;
 import static org.resume.paymentservice.model.enums.Roles.*;
 
+/**
+ * Настраивает JWT-аутентификацию, правила доступа к API и хеширование паролей.
+ */
 @Configuration
 @RequiredArgsConstructor
 public class SecurityConfig {

@@ -15,8 +15,11 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.UUID;
 
-import static org.resume.paymentservice.contants.SecurityConstants.CLAIM_ROLE;
+import static org.resume.paymentservice.constants.SecurityConstants.CLAIM_ROLE;
 
+/**
+ * Выпускает JWT и проверяет подпись и срок действия при чтении данных токена.
+ */
 @Slf4j
 @Service
 public class JwtService {
@@ -30,6 +33,9 @@ public class JwtService {
         this.expirationSeconds = jwtProperties.getExpirationSeconds();
     }
 
+    /**
+     * Выпускает подписанный JWT с ролью и уникальным идентификатором.
+     */
     public String generateToken(String subject, Roles role) {
         Instant now = Instant.now();
         Instant expiration = now.plus(expirationSeconds, ChronoUnit.SECONDS);
@@ -44,6 +50,9 @@ public class JwtService {
                 .compact();
     }
 
+    /**
+     * Возвращает оставшееся время действия валидного JWT в целых секундах.
+     */
     public long calculateTtl(String token) {
         long expMillis = extractExpiration(token).getTime();
         long nowMillis = System.currentTimeMillis();
