@@ -13,6 +13,7 @@ import org.resume.paymentservice.exception.VerificationException;
 import org.resume.paymentservice.properties.VerificationProperties;
 import org.resume.paymentservice.service.verification.SmsSender;
 import org.resume.paymentservice.service.verification.VerificationCodeService;
+import org.resume.paymentservice.utils.ErrorMessages;
 
 import java.time.Duration;
 
@@ -101,18 +102,39 @@ class VerificationCodeServiceTest {
 
     // verifyCode
 
-    /**
-     * Проверяет успешную верификацию: код и счётчик промахов удаляются.
-     */
     @Test
-    void shouldVerifyCode_andClearRedis() {
+    @DisplayName("Успешное погашение кода сбрасывает счётчик попыток")
+    void verifyCode_shouldClearAttempts_whenCodeConsumed() {
+        // given
         givenBucket();
         when(bucket.get()).thenReturn(VALID_CODE);
+        when(bucket.compareAndSet(VALID_CODE, null)).thenReturn(true);
 
+        // when
         verificationCodeService.verifyCode(PHONE, VALID_CODE);
 
-        verify(bucket).delete();
+        // then
         verify(attempts).delete();
+    }
+
+    @Test
+    @DisplayName("Из двух запросов, прочитавших один код, проходит только первый")
+    void verifyCode_shouldRejectSecondRequest_whenBothReadSameCode() {
+        // given
+        givenBucket();
+        when(bucket.get()).thenReturn(VALID_CODE);
+        when(bucket.compareAndSet(VALID_CODE, null)).thenReturn(true, false);
+
+        // when
+        verificationCodeService.verifyCode(PHONE, VALID_CODE);
+
+        // then
+        assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
+                .isInstanceOf(VerificationException.class)
+                .hasMessage(ErrorMessages.SMS_CODE_EXPIRED + PHONE);
+        verify(attempts).delete();
+        verify(attempts, never()).incrementAndGet();
+        verify(bucket, never()).delete();
     }
 
     /**
@@ -142,19 +164,20 @@ class VerificationCodeServiceTest {
         verify(attempts).expire(Duration.ofMinutes(LOCKOUT_MINUTES));
     }
 
-    /**
-     * Последний промах гасит код, чтобы новым запросом его нельзя было добрать.
-     */
     @Test
-    void shouldDeleteCode_whenLastAttemptFailed() {
+    @DisplayName("При исчерпании попыток погашается только проверенный код")
+    void verifyCode_shouldExpireOnlyCheckedCode_whenLastAttemptFailed() {
+        // given
         givenBucket();
-        when(bucket.get()).thenReturn("999999");
+        when(bucket.get()).thenReturn(VALID_CODE);
         when(attempts.incrementAndGet()).thenReturn((long) MAX_ATTEMPTS);
 
-        assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
+        // when / then
+        assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, "999999"))
                 .isInstanceOf(VerificationException.class);
 
-        verify(bucket).delete();
+        verify(bucket).compareAndSet(VALID_CODE, null);
+        verify(bucket, never()).delete();
     }
 
     /**

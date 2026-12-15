@@ -34,7 +34,8 @@ public class VerificationCodeService {
     }
 
     /**
-     * Проверяет код и гасит его после успеха или исчерпания попыток.
+     * Погашает код только при совпадении с прочитанным значением.
+     * Уже использованный или заменённый код считается истёкшим.
      */
     public void verifyCode(String recipient, String code) {
         requireNotLocked(recipient);
@@ -47,11 +48,14 @@ public class VerificationCodeService {
         }
 
         if (!storedCode.equals(code)) {
-            registerFailedAttempt(recipient);
+            registerFailedAttempt(recipient, bucket, storedCode);
             throw VerificationException.smsCodeInvalid(recipient);
         }
 
-        bucket.delete();
+        if (!bucket.compareAndSet(storedCode, null)) {
+            throw VerificationException.smsCodeExpired(recipient);
+        }
+
         getAttemptsCounter(recipient).delete();
     }
 
@@ -61,13 +65,13 @@ public class VerificationCodeService {
         }
     }
 
-    private void registerFailedAttempt(String recipient) {
+    private void registerFailedAttempt(String recipient, RBucket<String> bucket, String storedCode) {
         RAtomicLong attempts = getAttemptsCounter(recipient);
         long failed = attempts.incrementAndGet();
         attempts.expire(Duration.ofMinutes(verificationProperties.getLockoutMinutes()));
 
         if (failed >= verificationProperties.getMaxAttempts()) {
-            getCodeBucket(recipient).delete();
+            bucket.compareAndSet(storedCode, null);
         }
     }
 
