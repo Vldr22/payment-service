@@ -6,4 +6,9 @@ public record TokenResponse(
         @Schema(description = "JWT Bearer токен", example = "eyJhbGciOiJIUzI1NiJ9...")
         String token
 ) {
+
+    @Override
+    public String toString() {
+        return "TokenResponse[token=***]";
+    }
 }

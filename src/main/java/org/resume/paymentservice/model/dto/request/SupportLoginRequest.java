@@ -17,4 +17,9 @@ public record SupportLoginRequest(
         String password
 
 ) {
+
+    @Override
+    public String toString() {
+        return "SupportLoginRequest[email=" + email + ", password=***]";
+    }
 }

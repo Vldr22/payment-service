@@ -20,4 +20,9 @@ public record SetInitialPasswordRequest(
         @Size(min = 3, max = 50, message = "Password must be between 3 and 50 characters")
         String newPassword
 ) {
+
+    @Override
+    public String toString() {
+        return "SetInitialPasswordRequest[email=" + email + ", tempPassword=***, newPassword=***]";
+    }
 }
