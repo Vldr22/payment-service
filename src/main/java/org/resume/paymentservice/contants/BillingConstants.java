@@ -2,6 +2,9 @@ package org.resume.paymentservice.contants;
 
 import lombok.experimental.UtilityClass;
 
+/**
+ * Задаёт метаданные Stripe, форматы и сообщения для списаний по подписке.
+ */
 @UtilityClass
 public class BillingConstants {
 

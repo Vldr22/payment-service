@@ -14,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * Хранит попытки списания по подпискам и результаты их обработки.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

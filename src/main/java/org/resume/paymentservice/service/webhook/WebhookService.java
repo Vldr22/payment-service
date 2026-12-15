@@ -11,7 +11,7 @@ import org.resume.paymentservice.service.webhook.signature.StripeSignatureVerifi
 import org.springframework.stereotype.Service;
 import com.stripe.model.Event;
 
-import static org.resume.paymentservice.utils.StripeEventTypes.SUPPORTED_EVENT_TYPES;
+import static org.resume.paymentservice.contants.StripeEventTypes.SUPPORTED_EVENT_TYPES;
 
 @Slf4j
 @Service

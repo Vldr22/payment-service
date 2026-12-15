@@ -1,8 +1,11 @@
 package org.resume.paymentservice.exception;
 
 import lombok.Getter;
-import org.resume.paymentservice.utils.ErrorMessages;
+import org.resume.paymentservice.contants.ErrorMessages;
 
+/**
+ * Обозначает ошибку проверки подписи или чтения данных события Stripe.
+ */
 @Getter
 public class WebhookProcessingException extends RuntimeException {
 

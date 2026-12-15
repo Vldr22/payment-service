@@ -2,6 +2,9 @@ package org.resume.paymentservice.contants;
 
 import lombok.experimental.UtilityClass;
 
+/**
+ * Задаёт префиксы ключей Redis и шаблон сообщения для кодов подтверждения.
+ */
 @UtilityClass
 public class VerificationConstants {
     public static final String CODE_PREFIX = "verification:";

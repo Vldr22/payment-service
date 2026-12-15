@@ -22,6 +22,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Управляет подписками и обновляет их состояние по результатам списаний.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -110,6 +113,9 @@ public class SubscriptionService {
         log.info("Subscription cancelled: id={}", subscription.getId());
     }
 
+    /**
+     * Проверяет, ссылается ли на карту подписка в любом статусе.
+     */
     @Transactional(readOnly = true)
     public boolean hasSubscriptionByCard(Long cardId) {
         return subscriptionRepository.existsBySavedCardId(cardId);

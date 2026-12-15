@@ -21,6 +21,9 @@ import org.resume.paymentservice.utils.MoneyUtils;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
 
+/**
+ * Выполняет запросы к Stripe для платежей, возвратов и сохранённых карт.
+ */
 @Slf4j
 @Service
 public class StripeService {
@@ -57,6 +60,9 @@ public class StripeService {
     }
 
 
+    /**
+     * Запрашивает полный возврат с ключом идемпотентности на основе ID заявки.
+     */
     public String createRefund(String paymentIntentId, RefundReason reason, Long refundRequestId) {
         try {
             RefundCreateParams params = RefundCreateParams.builder()

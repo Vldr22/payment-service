@@ -4,6 +4,9 @@ import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
 
+/**
+ * Проверяет российский номер с префиксом {@code +7}, {@code 7} или {@code 8}.
+ */
 public class RussianPhoneValidator implements ConstraintValidator<RussianPhone, String> {
 
     private static final String RUSSIAN_PHONE_PATTERN = "^7\\d{10}$";

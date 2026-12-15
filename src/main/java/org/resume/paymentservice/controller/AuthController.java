@@ -13,7 +13,7 @@ import org.resume.paymentservice.model.dto.request.*;
 import org.resume.paymentservice.model.dto.response.ClientResponse;
 import org.resume.paymentservice.model.dto.response.TokenResponse;
 import org.resume.paymentservice.service.facade.AuthFacadeService;
-import org.resume.paymentservice.utils.SuccessMessages;
+import org.resume.paymentservice.contants.SuccessMessages;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 

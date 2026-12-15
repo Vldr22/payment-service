@@ -1,8 +1,11 @@
 package org.resume.paymentservice.exception;
 
 import lombok.Getter;
-import org.resume.paymentservice.utils.ErrorMessages;
+import org.resume.paymentservice.contants.ErrorMessages;
 
+/**
+ * Обозначает недопустимую операцию с платежом или заявкой на возврат в текущем статусе.
+ */
 @Getter
 public class PaymentException extends RuntimeException {
 

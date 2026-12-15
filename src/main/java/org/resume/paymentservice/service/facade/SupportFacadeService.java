@@ -14,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Предоставляет сотрудникам поддержки операции по обработке заявок на возврат.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -30,6 +33,9 @@ public class SupportFacadeService {
                 .toList();
     }
 
+    /**
+     * Отправляет запрос на возврат в Stripe. Итоговый статус обновляется по вебхуку.
+     */
     public RefundDetailResponse approveRefund(Long refundId) {
         Staff reviewer = staffService.getCurrentStaff();
         Refund refund = refundService.findById(refundId);

@@ -1,16 +1,14 @@
-package org.resume.paymentservice.utils;
+package org.resume.paymentservice.contants;
 
 import lombok.experimental.UtilityClass;
 
 import java.util.Set;
 
+/**
+ * Типы событий Stripe, используемые при обработке вебхуков.
+ */
 @UtilityClass
 public class StripeEventTypes {
-
-    // Prefix
-    public static final String PAYMENT_EVENT_PREFIX = "payment_intent.";
-    public static final String CHARGE_REFUND_EVENT_PREFIX = "charge.refund";
-    public static final String REFUND_EVENT_PREFIX = "refund.";
 
     // Payment events
     public static final String PAYMENT_SUCCESS = "payment_intent.succeeded";

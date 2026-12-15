@@ -1,8 +1,11 @@
 package org.resume.paymentservice.exception;
 
 import lombok.Getter;
-import org.resume.paymentservice.utils.ErrorMessages;
+import org.resume.paymentservice.contants.ErrorMessages;
 
+/**
+ * Обозначает конфликт из-за дубликата или существующей связи между ресурсами.
+ */
 @Getter
 public class AlreadyExistsException extends RuntimeException {
 

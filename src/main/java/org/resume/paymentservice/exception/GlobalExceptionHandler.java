@@ -18,6 +18,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Преобразует исключения при обработке запросов в ответы REST API.
+ */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {

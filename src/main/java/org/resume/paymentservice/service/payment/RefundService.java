@@ -18,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Управляет заявками на возврат и хранит результаты их обработки.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -67,6 +70,9 @@ public class RefundService {
         log.info("Refund rejected: id={}, reviewedBy={}", refund.getId(), reviewer.getEmail());
     }
 
+    /**
+     * Записывает результат возврата для одобренной заявки по идентификатору платежа Stripe.
+     */
     public void updateRefundStatusByPaymentIntentId(String paymentIntentId, RefundStatus status) {
         Refund refund = refundRepository.findByPaymentStripePaymentIntentIdAndStatus(
                 paymentIntentId, RefundStatus.APPROVED

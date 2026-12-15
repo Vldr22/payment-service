@@ -17,6 +17,9 @@ import static org.resume.paymentservice.contants.ApiPaths.API_V1;
 import static org.resume.paymentservice.contants.SecurityConstants.*;
 import static org.resume.paymentservice.model.enums.Roles.*;
 
+/**
+ * Настраивает JWT-аутентификацию, правила доступа к API и хеширование паролей.
+ */
 @Configuration
 @RequiredArgsConstructor
 public class SecurityConfig {

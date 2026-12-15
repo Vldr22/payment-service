@@ -1,7 +1,10 @@
-package org.resume.paymentservice.utils;
+package org.resume.paymentservice.contants;
 
 import lombok.experimental.UtilityClass;
 
+/**
+ * Сообщения об ошибках операций сервиса.
+ */
 @UtilityClass
 public class ErrorMessages {
 

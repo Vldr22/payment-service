@@ -5,8 +5,11 @@ import jakarta.validation.Payload;
 
 import java.lang.annotation.*;
 
-import static org.resume.paymentservice.utils.ErrorMessages.INVALID_PHONE_NUMBER;
+import static org.resume.paymentservice.contants.ErrorMessages.INVALID_PHONE_NUMBER;
 
+/**
+ * Требует указать российский номер телефона.
+ */
 @Documented
 @Target(ElementType.FIELD)
 @Retention(RetentionPolicy.RUNTIME)

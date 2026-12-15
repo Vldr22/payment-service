@@ -2,6 +2,9 @@ package org.resume.paymentservice.contants;
 
 import lombok.experimental.UtilityClass;
 
+/**
+ * Задаёт параметры JWT-аутентификации, публичные маршруты и сообщения об отказе в доступе.
+ */
 @UtilityClass
 public class SecurityConstants {
 

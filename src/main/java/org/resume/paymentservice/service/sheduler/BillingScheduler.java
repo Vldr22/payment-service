@@ -9,6 +9,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/**
+ * По расписанию запускает обработку подписок, по которым наступил срок списания.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

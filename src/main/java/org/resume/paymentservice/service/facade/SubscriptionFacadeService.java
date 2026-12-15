@@ -17,6 +17,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/**
+ * Управляет подпиской текущего пользователя и предоставляет историю попыток списания.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

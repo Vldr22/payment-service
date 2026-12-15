@@ -11,7 +11,7 @@ import org.resume.paymentservice.model.dto.CommonResponse;
 import org.resume.paymentservice.model.dto.request.AddCardRequest;
 import org.resume.paymentservice.model.dto.response.SavedCardResponse;
 import org.resume.paymentservice.service.facade.CardFacadeService;
-import org.resume.paymentservice.utils.SuccessMessages;
+import org.resume.paymentservice.contants.SuccessMessages;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;

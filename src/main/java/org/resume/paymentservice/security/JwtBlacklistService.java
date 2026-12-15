@@ -10,6 +10,9 @@ import java.time.Duration;
 
 import static org.resume.paymentservice.contants.SecurityConstants.BLACKLIST_PREFIX;
 
+/**
+ * Хранит идентификаторы отозванных JWT в Redis.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -17,6 +20,9 @@ public class JwtBlacklistService {
 
     private final RedissonClient redissonClient;
 
+    /**
+     * Отмечает токен отозванным на указанный срок в секундах.
+     */
     public void addToBlacklist(String tokenId, long ttlSeconds) {
         RBucket<String> bucket = redissonClient.getBucket(BLACKLIST_PREFIX + tokenId);
         bucket.set("revoked", Duration.ofSeconds(ttlSeconds));

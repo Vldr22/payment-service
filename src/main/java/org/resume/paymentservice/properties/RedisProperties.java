@@ -7,6 +7,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+/**
+ * Задаёт адрес подключения к Redis.
+ */
 @Getter
 @Validated
 @RequiredArgsConstructor

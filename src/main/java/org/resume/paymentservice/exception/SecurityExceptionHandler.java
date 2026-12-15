@@ -20,6 +20,9 @@ import java.io.IOException;
 import static org.resume.paymentservice.contants.SecurityConstants.MSG_ACCESS_DENIED;
 import static org.resume.paymentservice.contants.SecurityConstants.MSG_UNAUTHORIZED;
 
+/**
+ * Формирует ответы API при отсутствии аутентификации или прав доступа в Spring Security.
+ */
 @Component
 @RequiredArgsConstructor
 public class SecurityExceptionHandler implements AccessDeniedHandler, AuthenticationEntryPoint {

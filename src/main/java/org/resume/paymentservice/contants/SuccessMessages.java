@@ -1,7 +1,10 @@
-package org.resume.paymentservice.utils;
+package org.resume.paymentservice.contants;
 
 import lombok.experimental.UtilityClass;
 
+/**
+ * Сообщения об успешном выполнении операций API.
+ */
 @UtilityClass
 public class SuccessMessages {
     public static final String SMS_CODE_SENT = "SMS code sent successfully";

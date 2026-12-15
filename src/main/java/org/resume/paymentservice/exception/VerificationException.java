@@ -1,8 +1,11 @@
 package org.resume.paymentservice.exception;
 
 import lombok.Getter;
-import org.resume.paymentservice.utils.ErrorMessages;
+import org.resume.paymentservice.contants.ErrorMessages;
 
+/**
+ * Обозначает ошибку проверки SMS-кода или исчерпание попыток ввода.
+ */
 @Getter
 public class VerificationException extends RuntimeException {
 

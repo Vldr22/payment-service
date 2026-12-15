@@ -15,6 +15,9 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 
+/**
+ * Координирует списание по подписке и запись попытки в БД.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

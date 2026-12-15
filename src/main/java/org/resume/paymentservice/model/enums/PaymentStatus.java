@@ -1,5 +1,8 @@
 package org.resume.paymentservice.model.enums;
 
+/**
+ * Отражает состояние платежа от создания до завершения или возврата.
+ */
 public enum PaymentStatus {
     PENDING,
     PROCESSING,

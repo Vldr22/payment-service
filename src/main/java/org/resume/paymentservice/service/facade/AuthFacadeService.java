@@ -19,6 +19,9 @@ import org.resume.paymentservice.utils.CodeGenerator;
 import org.resume.paymentservice.utils.PhoneUtils;
 import org.springframework.stereotype.Service;
 
+/**
+ * Координирует регистрацию клиентов, вход, выход и управление паролями сотрудников.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -90,6 +93,9 @@ public class AuthFacadeService {
     }
 
     // ========== LOGOUT ==============
+    /**
+     * Отзывает JWT до истечения его срока действия и очищает cookie аутентификации.
+     */
     public void logout(String token, HttpServletResponse response) {
         String tokenId = jwtService.extractTokenId(token);
         long ttl = jwtService.calculateTtl(token);

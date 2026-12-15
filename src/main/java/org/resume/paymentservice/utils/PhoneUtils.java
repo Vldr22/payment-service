@@ -2,6 +2,9 @@ package org.resume.paymentservice.utils;
 
 import lombok.experimental.UtilityClass;
 
+/**
+ * Нормализует и маскирует российские номера телефонов.
+ */
 @UtilityClass
 public class PhoneUtils {
 
@@ -10,6 +13,9 @@ public class PhoneUtils {
     private static final int VISIBLE_PHONE_DIGITS = 4;
     private static final String PHONE_MASK = "***";
 
+    /**
+     * Убирает оформление номера и приводит его к виду с префиксом {@code 7}.
+     */
     public static String normalize(String phone) {
         String digitsOnly = phone.trim().replaceAll("\\D", "");
 

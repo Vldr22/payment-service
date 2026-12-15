@@ -23,8 +23,11 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import static org.resume.paymentservice.contants.SecurityConstants.PUBLIC_PATHS;
-import static org.resume.paymentservice.utils.ErrorMessages.*;
+import static org.resume.paymentservice.contants.ErrorMessages.*;
 
+/**
+ * Аутентифицирует запросы по JWT из cookie и отклоняет недействительные или отозванные токены.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor

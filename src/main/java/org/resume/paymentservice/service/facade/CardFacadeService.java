@@ -12,6 +12,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/**
+ * Выполняет операции с сохранёнными картами текущего пользователя.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

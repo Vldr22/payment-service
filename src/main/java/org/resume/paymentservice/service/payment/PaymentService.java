@@ -14,11 +14,14 @@ import org.resume.paymentservice.model.entity.User;
 import org.resume.paymentservice.model.enums.PaymentStatus;
 import org.resume.paymentservice.repository.PaymentRepository;
 import org.resume.paymentservice.service.user.UserService;
-import org.resume.paymentservice.utils.ErrorMessages;
+import org.resume.paymentservice.contants.ErrorMessages;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Хранит локальные записи о платежах и обновляет их состояние.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

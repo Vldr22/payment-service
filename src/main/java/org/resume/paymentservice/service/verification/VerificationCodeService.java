@@ -13,6 +13,9 @@ import java.time.Duration;
 
 import static org.resume.paymentservice.contants.VerificationConstants.*;
 
+/**
+ * Выдаёт и проверяет одноразовые SMS-коды с ограничением числа попыток.
+ */
 @Service
 @RequiredArgsConstructor
 public class VerificationCodeService {
