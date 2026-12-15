@@ -58,7 +58,8 @@ public class RefundService {
         refund.setStripeRefundId(stripeRefundId);
         refund.setReviewedBy(reviewer);
         Refund approvedRefund = refundRepository.save(refund);
-        log.info("Refund approved: id={}, reviewedBy={}", refund.getId(), reviewer.getEmail());
+        log.info("Refund approved: refundId={}, stripeRefundId={}, reviewedBy={}",
+                refund.getId(), stripeRefundId, reviewer.getEmail());
         return approvedRefund;
     }
 

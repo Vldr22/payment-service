@@ -26,7 +26,7 @@ public class JwtBlacklistService {
     public void addToBlacklist(String tokenId, long ttlSeconds) {
         RBucket<String> bucket = redissonClient.getBucket(BLACKLIST_PREFIX + tokenId);
         bucket.set("revoked", Duration.ofSeconds(ttlSeconds));
-        log.info("Token added to blacklist: tokenId={}, ttl={}s", tokenId, ttlSeconds);
+        log.debug("Token added to blacklist: tokenId={}, ttl={}s", tokenId, ttlSeconds);
     }
 
     public boolean isBlacklisted(String tokenId) {

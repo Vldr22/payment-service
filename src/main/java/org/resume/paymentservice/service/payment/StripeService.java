@@ -48,13 +48,12 @@ public class StripeService {
 
             PaymentIntent paymentIntent = PaymentIntent.create(builder.build());
 
-            log.info("Payment Stripe has been created: id={}, status={}",
+            log.debug("Payment Stripe has been created: id={}, status={}",
                     paymentIntent.getId(), paymentIntent.getStatus());
 
             return toPaymentResponse(paymentIntent);
 
         } catch (StripeException e) {
-            log.error("Stripe payment creation failed: {}", e.getMessage(), e);
             throw StripePaymentException.byCreationError(e.getMessage(), e);
         }
     }
@@ -76,13 +75,12 @@ public class StripeService {
 
             Refund stripeRefund = Refund.create(params, options);
 
-            log.info("Stripe refund created: id={}, paymentIntent={}, status={}",
+            log.debug("Stripe refund created: id={}, paymentIntent={}, status={}",
                     stripeRefund.getId(), paymentIntentId, stripeRefund.getStatus());
 
             return stripeRefund.getId();
 
         } catch (StripeException e) {
-            log.error("Stripe refund failed: paymentIntent={}, error={}", paymentIntentId, e.getMessage());
             throw StripePaymentException.byRefundError(e.getMessage(), e);
         }
     }
@@ -113,14 +111,12 @@ public class StripeService {
 
             PaymentIntent paymentIntent = PaymentIntent.create(params, options);
 
-            log.info("Billing charge created: stripePaymentIntentId={}, customerId={}, subscriptionId={}, status={}",
+            log.debug("Billing charge created: stripePaymentIntentId={}, customerId={}, subscriptionId={}, status={}",
                     paymentIntent.getId(), data.getCustomerId(), data.getSubscriptionId(), paymentIntent.getStatus());
 
             return paymentIntent;
 
         } catch (StripeException e) {
-            log.error("Billing charge failed: customerId={}, subscriptionId={}, error={}",
-                    data.getCustomerId(), data.getSubscriptionId(), e.getMessage());
             throw StripePaymentException.byCreationError(e.getMessage(), e);
         }
     }
@@ -138,7 +134,6 @@ public class StripeService {
             return customer.getId();
 
         } catch (StripeException e) {
-            log.error("Failed to create Stripe Customer: {}", e.getMessage(), e);
             throw StripePaymentException.byCreationError(e.getMessage(), e);
         }
     }
@@ -154,7 +149,7 @@ public class StripeService {
             PaymentMethod attached = paymentMethod.attach(params);
             PaymentMethod.Card card = attached.getCard();
 
-            log.info("PaymentMethod attached: customerId={}, paymentMethodId={}", customerId, paymentMethodId);
+            log.debug("PaymentMethod attached: customerId={}, paymentMethodId={}", customerId, paymentMethodId);
 
             return new SavedCardData(
                     attached.getId(),
@@ -165,7 +160,6 @@ public class StripeService {
             );
 
         } catch (StripeException e) {
-            log.error("Failed to attach PaymentMethod: {}", e.getMessage(), e);
             throw StripePaymentException.byCreationError(e.getMessage(), e);
         }
     }
@@ -175,10 +169,9 @@ public class StripeService {
             PaymentMethod paymentMethod = PaymentMethod.retrieve(paymentMethodId);
             paymentMethod.detach();
 
-            log.info("PaymentMethod detached: paymentMethodId={}", paymentMethodId);
+            log.debug("PaymentMethod detached: paymentMethodId={}", paymentMethodId);
 
         } catch (StripeException e) {
-            log.error("Failed to detach PaymentMethod: {}", e.getMessage(), e);
             throw StripePaymentException.byCreationError(e.getMessage(), e);
         }
     }
@@ -194,11 +187,10 @@ public class StripeService {
 
             PaymentIntent confirmed = paymentIntent.confirm(params);
 
-            log.info("Payment confirmed: id={}, status={}", confirmed.getId(), confirmed.getStatus());
+            log.debug("Payment confirmed: id={}, status={}", confirmed.getId(), confirmed.getStatus());
             return toPaymentResponse(confirmed);
 
         } catch (StripeException e) {
-            log.error("Payment confirmation failed: {}", e.getMessage(), e);
             throw StripePaymentException.byConfirmedError(e.getMessage(), e);
         }
     }
@@ -207,13 +199,12 @@ public class StripeService {
         try {
             PaymentIntent paymentIntent = PaymentIntent.retrieve(paymentIntentId);
 
-            log.info("Stripe payment status retrieved: id={}, status={}",
+            log.debug("Stripe payment status retrieved: id={}, status={}",
                     paymentIntent.getId(), paymentIntent.getStatus());
 
             return toPaymentResponse(paymentIntent);
 
         } catch (StripeException e) {
-            log.error("Failed to retrieve Stripe payment status: {}", e.getMessage(), e);
             throw StripePaymentException.byStatusError(e.getMessage(), e);
         }
     }

@@ -1,7 +1,6 @@
 package org.resume.paymentservice.service.facade;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.resume.paymentservice.model.dto.request.CreateSubscriptionRequest;
 import org.resume.paymentservice.model.dto.response.BillingAttemptResponse;
 import org.resume.paymentservice.model.dto.response.SubscriptionResponse;
@@ -20,7 +19,6 @@ import java.util.List;
 /**
  * Управляет подпиской текущего пользователя и предоставляет историю попыток списания.
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SubscriptionFacadeService {
@@ -37,7 +35,6 @@ public class SubscriptionFacadeService {
         Subscription subscription = subscriptionService.create(
                 user, savedCard, request.subscriptionType());
 
-        log.info("Subscription created via facade: id={}, userId={}", subscription.getId(), user.getId());
         return toSubscriptionResponse(subscription);
     }
 
@@ -52,7 +49,6 @@ public class SubscriptionFacadeService {
         Subscription subscription = subscriptionService.findByUserId(user.getId());
         subscriptionService.cancel(subscription);
 
-        log.info("Subscription cancelled via facade: id={}, userId={}", subscription.getId(), user.getId());
         return toSubscriptionResponse(subscription);
     }
 

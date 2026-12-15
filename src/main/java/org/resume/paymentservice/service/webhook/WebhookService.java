@@ -36,7 +36,7 @@ public class WebhookService {
         }
 
         if (!SUPPORTED_EVENT_TYPES.contains(event.getType())) {
-            log.warn("Ignoring unsupported event type: {}", event.getType());
+            log.debug("Ignoring unsupported webhook event: eventId={}, eventType={}", event.getId(), event.getType());
             return;
         }
 
@@ -44,13 +44,13 @@ public class WebhookService {
         webhookEventHandlerRegistry.dispatch(event);
         markEventAsProcessed(event.getId());
 
-        log.info("Webhook processed successfully: eventId={}", event.getId());
+        log.info("Webhook processed: eventId={}, eventType={}", event.getId(), event.getType());
     }
 
     private boolean isAlreadyProcessed(String eventId) {
         boolean processed = webhookEventRepository.existsByEventId(eventId);
         if (processed) {
-            log.info("Webhook event already processed, skipping: {}", eventId);
+            log.debug("Webhook event already processed, skipping: eventId={}", eventId);
         }
         return processed;
     }
@@ -64,7 +64,6 @@ public class WebhookService {
         );
 
         webhookEventRepository.save(webhookEvent);
-        log.info("Saved webhook event in database: eventId={}, eventType={}", event.getId(), event.getType());
     }
 
 
@@ -74,8 +73,6 @@ public class WebhookService {
 
         webhookEvent.setProcessed(true);
         webhookEventRepository.save(webhookEvent);
-
-        log.info("Webhook event marked as processed: {}", eventId);
     }
 
 }

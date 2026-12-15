@@ -1,7 +1,6 @@
 package org.resume.paymentservice.service.facade;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.resume.paymentservice.model.dto.response.RefundDetailResponse;
 import org.resume.paymentservice.model.entity.Refund;
 import org.resume.paymentservice.model.entity.Staff;
@@ -17,7 +16,6 @@ import java.util.List;
 /**
  * Предоставляет сотрудникам поддержки операции по обработке заявок на возврат.
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SupportFacadeService {
@@ -49,7 +47,6 @@ public class SupportFacadeService {
 
         Refund approvedRefund = refundService.approveRefund(refund, reviewer, stripeRefundId);
 
-        log.info("Refund approved: refundId={}, stripeRefundId={}", refundId, stripeRefundId);
         return toRefundDetailResponse(approvedRefund);
     }
 
@@ -61,7 +58,6 @@ public class SupportFacadeService {
 
         refundService.rejectRefund(refund, reviewer);
 
-        log.info("Refund rejected: refundId={}", refundId);
         return toRefundDetailResponse(refund);
     }
 
