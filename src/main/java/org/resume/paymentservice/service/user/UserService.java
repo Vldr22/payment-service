@@ -7,6 +7,7 @@ import org.resume.paymentservice.model.entity.User;
 import org.resume.paymentservice.repository.UserRepository;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +33,7 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    @Transactional
     public void updateStripeCustomerId(User user, String stripeCustomerId) {
         userRepository.updateStripeCustomerId(user.getId(), stripeCustomerId);
         user.setStripeCustomerId(stripeCustomerId);

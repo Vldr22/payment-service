@@ -89,6 +89,7 @@ class SupportFacadeServiceTest {
         when(staffService.getCurrentStaff()).thenReturn(reviewer);
         when(refundService.findById(refund.getId())).thenReturn(refund);
         when(stripeService.createRefund(any(), any(), any())).thenReturn(STRIPE_REFUND_ID);
+        when(refundService.approveRefund(refund, reviewer, STRIPE_REFUND_ID)).thenReturn(refund);
 
         RefundDetailResponse result = supportFacadeService.approveRefund(refund.getId());
 

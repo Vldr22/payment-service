@@ -30,7 +30,6 @@ public class SupportFacadeService {
                 .toList();
     }
 
-    @Transactional
     public RefundDetailResponse approveRefund(Long refundId) {
         Staff reviewer = staffService.getCurrentStaff();
         Refund refund = refundService.findById(refundId);
@@ -42,10 +41,10 @@ public class SupportFacadeService {
                 refund.getId()
         );
 
-        refundService.approveRefund(refund, reviewer, stripeRefundId);
+        Refund approvedRefund = refundService.approveRefund(refund, reviewer, stripeRefundId);
 
         log.info("Refund approved: refundId={}, stripeRefundId={}", refundId, stripeRefundId);
-        return toRefundDetailResponse(refund);
+        return toRefundDetailResponse(approvedRefund);
     }
 
     @Transactional

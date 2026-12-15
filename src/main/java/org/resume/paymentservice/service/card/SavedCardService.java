@@ -26,7 +26,6 @@ public class SavedCardService {
     private final StripeService stripeService;
     private final SubscriptionService subscriptionService;
 
-    @Transactional
     public SavedCard addCard(User user, String paymentMethodId) {
         checkCardAlreadyExists(user, paymentMethodId);
 
@@ -45,12 +44,11 @@ public class SavedCardService {
         return savedCardRepository.findAllByUser(user);
     }
 
-    @Transactional
     public void removeCard(User user, Long cardId) {
         SavedCard card = getCardByIdAndUser(cardId, user);
 
-        if (subscriptionService.hasActiveSubscriptionByCard(cardId)) {
-            throw AlreadyExistsException.cardLinkedToActiveSubscription(cardId);
+        if (subscriptionService.hasSubscriptionByCard(cardId)) {
+            throw AlreadyExistsException.cardLinkedToSubscription(cardId);
         }
 
         stripeService.removePaymentMethod(card.getStripePaymentMethodId());

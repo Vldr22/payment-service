@@ -49,13 +49,14 @@ public class RefundService {
     }
 
 
-    public void approveRefund(Refund refund, Staff reviewer, String stripeRefundId) {
+    @Transactional
+    public Refund approveRefund(Refund refund, Staff reviewer, String stripeRefundId) {
         refund.setStatus(RefundStatus.APPROVED);
         refund.setStripeRefundId(stripeRefundId);
         refund.setReviewedBy(reviewer);
-        refundRepository.save(refund);
-
+        Refund approvedRefund = refundRepository.save(refund);
         log.info("Refund approved: id={}, reviewedBy={}", refund.getId(), reviewer.getEmail());
+        return approvedRefund;
     }
 
     public void rejectRefund(Refund refund, Staff reviewer) {

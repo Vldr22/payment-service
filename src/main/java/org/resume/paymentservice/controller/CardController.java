@@ -43,9 +43,9 @@ public class CardController {
     }
 
     @Operation(summary = "Удаление карты",
-            description = "Отвязывает карту от аккаунта и удаляет PaymentMethod из Stripe. Нельзя удалить карту привязанную к активной подписке.")
+            description = "Отвязывает карту в Stripe и удаляет её из списка сохранённых карт. Нельзя удалить карту, привязанную к подписке.")
     @ApiResponse(responseCode = "404", description = "Карта не найдена")
-    @ApiResponse(responseCode = "409", description = "Карта привязана к активной подписке")
+    @ApiResponse(responseCode = "409", description = "Карта привязана к подписке")
     @ApiResponse(responseCode = "502", description = "Ошибка на стороне Stripe")
     @DeleteMapping("/{cardId}")
     public CommonResponse<String> removeCard(

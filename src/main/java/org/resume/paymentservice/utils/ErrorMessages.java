@@ -33,7 +33,7 @@ public class ErrorMessages {
     // Card errors
     public static final String CARD_NOT_FOUND = "Card not found with id: ";
     public static final String CARD_ALREADY_ATTACHED = "Card already present: ";
-    public static final String CARD_LINKED_TO_ACTIVE_SUBSCRIPTION = "Card is linked to active subscription: ";
+    public static final String CARD_LINKED_TO_SUBSCRIPTION = "Card is linked to a subscription: ";
 
     // Webhook errors
     public static final String WEBHOOK_INVALID_SIGNATURE = "Invalid webhook signature for this event: ";

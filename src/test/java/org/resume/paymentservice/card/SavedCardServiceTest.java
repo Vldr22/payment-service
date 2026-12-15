@@ -143,9 +143,9 @@ class SavedCardServiceTest {
      * и удаляется из БД.
      */
     @Test
-    void shouldRemoveCard_whenNoActiveSubscription() {
+    void shouldRemoveCard_whenNoLinkedSubscription() {
         when(savedCardRepository.findByIdAndUser(card.getId(), user)).thenReturn(Optional.of(card));
-        when(subscriptionService.hasActiveSubscriptionByCard(card.getId())).thenReturn(false);
+        when(subscriptionService.hasSubscriptionByCard(card.getId())).thenReturn(false);
 
         savedCardService.removeCard(user, card.getId());
 
@@ -154,12 +154,12 @@ class SavedCardServiceTest {
     }
 
     /**
-     * Нельзя удалить карту если к ней привязана активная подписка.
+     * Запрещает отвязку карты в Stripe, если на неё ссылается подписка.
      */
     @Test
     void shouldThrowAlreadyExists_whenCardLinkedToSubscription() {
         when(savedCardRepository.findByIdAndUser(card.getId(), user)).thenReturn(Optional.of(card));
-        when(subscriptionService.hasActiveSubscriptionByCard(card.getId())).thenReturn(true);
+        when(subscriptionService.hasSubscriptionByCard(card.getId())).thenReturn(true);
 
         assertThatThrownBy(() -> savedCardService.removeCard(user, card.getId()))
                 .isInstanceOf(AlreadyExistsException.class);

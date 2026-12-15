@@ -142,17 +142,16 @@ class SubscriptionServiceTest {
         assertThat(result).hasSize(1).isEqualTo(due);
     }
 
-    // hasActiveSubscriptionByCard
+    // hasSubscriptionByCard
     /**
-     * Возвращает true если к карте привязана активная или просроченная подписка.
-     * Используется перед удалением карты — нельзя удалить карту с активной подпиской.
+     * Проверяет наличие ссылки на карту независимо от статуса подписки.
      */
     @Test
-    void shouldReturnTrue_whenCardHasActiveSubscription() {
-        when(subscriptionRepository.existsBySavedCardIdAndSubscriptionStatusIn(any(), any()))
+    void shouldReturnTrue_whenCardHasSubscription() {
+        when(subscriptionRepository.existsBySavedCardId(savedCard.getId()))
                 .thenReturn(true);
 
-        boolean result = subscriptionService.hasActiveSubscriptionByCard(savedCard.getId());
+        boolean result = subscriptionService.hasSubscriptionByCard(savedCard.getId());
 
         assertThat(result).isTrue();
     }

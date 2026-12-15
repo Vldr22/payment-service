@@ -111,11 +111,8 @@ public class SubscriptionService {
     }
 
     @Transactional(readOnly = true)
-    public boolean hasActiveSubscriptionByCard(Long cardId) {
-        return subscriptionRepository.existsBySavedCardIdAndSubscriptionStatusIn(
-                cardId,
-                List.of(SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE)
-        );
+    public boolean hasSubscriptionByCard(Long cardId) {
+        return subscriptionRepository.existsBySavedCardId(cardId);
     }
 
     //Helpers Methods
