@@ -35,7 +35,7 @@ public class AuthFacadeService {
     public ClientResponse registerClient(ClientRegistrationRequest request) {
         String normalizedPhone = PhoneUtils.normalize(request.phone());
         User user = createClient(request, normalizedPhone);
-        log.info("Client registered: phone={}", user.getPhone());
+        log.info("Client registered: userId={}", user.getId());
         return toClientResponse(user);
     }
 
@@ -43,7 +43,7 @@ public class AuthFacadeService {
         String normalizedPhone = PhoneUtils.normalize(request.phone());
         userService.getUserByPhone(normalizedPhone);
         verificationCodeService.sendCode(normalizedPhone);
-        log.info("SMS code sent: phone={}", normalizedPhone);
+        log.info("SMS code sent");
     }
 
     public TokenResponse verifySmsAndLoginClient(ClientLoginRequest request, HttpServletResponse response) {
@@ -53,7 +53,7 @@ public class AuthFacadeService {
         User user = userService.getUserByPhone(normalizedPhone);
         TokenResponse tokenResponse = generateUserTokenAndSetCookie(normalizedPhone, user, response);
 
-        log.info("Client logged in: phone={}", normalizedPhone);
+        log.info("Client logged in: userId={}", user.getId());
         return tokenResponse;
     }
 

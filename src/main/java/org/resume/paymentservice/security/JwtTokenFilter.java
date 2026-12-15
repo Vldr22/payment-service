@@ -73,7 +73,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
 
         } catch (Exception e) {
             sendError(response, TOKEN_INVALID);
-            log.warn("Token validation failed: {}", e.getMessage());
+            log.warn("Token validation failed: {}", e.getClass().getSimpleName());
             return;
         }
 
@@ -88,7 +88,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
                         Collections.singletonList(new SimpleGrantedAuthority(authority))
                 );
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        log.debug("Authenticated: subject={}, authority={}", subject, authority);
+        log.debug("Authenticated: authority={}", authority);
     }
 
     private void sendError(HttpServletResponse response, String message) throws IOException {
