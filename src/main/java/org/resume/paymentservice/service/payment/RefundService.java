@@ -99,7 +99,7 @@ public class RefundService {
     private void validateNoDuplicateRequest(Payment payment) {
         boolean exists = refundRepository.existsByPaymentIdAndStatusIn(
                 payment.getId(),
-                List.of(RefundStatus.PENDING, RefundStatus.APPROVED)
+                List.of(RefundStatus.PENDING, RefundStatus.APPROVED, RefundStatus.SUCCEEDED)
         );
 
         if (exists) {

@@ -88,7 +88,7 @@ class SupportFacadeServiceTest {
     void shouldApproveRefund_andCallStripe() {
         when(staffService.getCurrentStaff()).thenReturn(reviewer);
         when(refundService.findById(refund.getId())).thenReturn(refund);
-        when(stripeService.createRefund(any(), any())).thenReturn(STRIPE_REFUND_ID);
+        when(stripeService.createRefund(any(), any(), any())).thenReturn(STRIPE_REFUND_ID);
 
         RefundDetailResponse result = supportFacadeService.approveRefund(refund.getId());
 
@@ -96,7 +96,8 @@ class SupportFacadeServiceTest {
         verify(refundService).validatePendingStatus(refund);
         verify(stripeService).createRefund(
                 refund.getPayment().getStripePaymentIntentId(),
-                refund.getReason()
+                refund.getReason(),
+                refund.getId()
         );
         verify(refundService).approveRefund(refund, reviewer, STRIPE_REFUND_ID);
     }

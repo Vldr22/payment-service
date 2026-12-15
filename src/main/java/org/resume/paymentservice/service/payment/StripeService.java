@@ -9,6 +9,7 @@ import com.stripe.net.RequestOptions;
 import com.stripe.param.*;
 import lombok.extern.slf4j.Slf4j;
 import org.resume.paymentservice.contants.BillingConstants;
+import org.resume.paymentservice.contants.RefundConstants;
 import org.resume.paymentservice.exception.StripePaymentException;
 import org.resume.paymentservice.model.dto.data.BillingChargeData;
 import org.resume.paymentservice.model.dto.data.SavedCardData;
@@ -16,6 +17,8 @@ import org.resume.paymentservice.model.dto.request.CreatePaymentRequest;
 import org.resume.paymentservice.model.dto.response.PaymentResponse;
 import org.resume.paymentservice.model.enums.RefundReason;
 import org.resume.paymentservice.utils.MoneyUtils;
+
+import java.util.Locale;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -54,14 +57,18 @@ public class StripeService {
     }
 
 
-    public String createRefund(String paymentIntentId, RefundReason reason) {
+    public String createRefund(String paymentIntentId, RefundReason reason, Long refundRequestId) {
         try {
             RefundCreateParams params = RefundCreateParams.builder()
                     .setPaymentIntent(paymentIntentId)
                     .setReason(mapRefundReason(reason))
                     .build();
 
-            Refund stripeRefund = Refund.create(params);
+            RequestOptions options = RequestOptions.builder()
+                    .setIdempotencyKey(String.format(Locale.ROOT, RefundConstants.IDEMPOTENCY_KEY_FORMAT, refundRequestId))
+                    .build();
+
+            Refund stripeRefund = Refund.create(params, options);
 
             log.info("Stripe refund created: id={}, paymentIntent={}, status={}",
                     stripeRefund.getId(), paymentIntentId, stripeRefund.getStatus());

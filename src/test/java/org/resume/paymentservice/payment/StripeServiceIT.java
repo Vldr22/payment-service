@@ -89,9 +89,11 @@ class StripeServiceIT extends BaseIntegrationTest {
     void shouldCreateRefund_whenStripeRespondsSuccessfully() {
         StubFactory.stubPost(PATH_REFUNDS, 200, "stripe/refund/succeeded.json");
 
-        String refundId = stripeService.createRefund(PAYMENT_INTENT_ID, RefundReason.DUPLICATE);
+        String refundId = stripeService.createRefund(PAYMENT_INTENT_ID, RefundReason.DUPLICATE, 1L);
 
         assertThat(refundId).isEqualTo("re_test_001");
+        verify(postRequestedFor(urlEqualTo(PATH_REFUNDS))
+                .withHeader("Idempotency-Key", equalTo("refund_1")));
     }
 
     /**
@@ -101,7 +103,7 @@ class StripeServiceIT extends BaseIntegrationTest {
     void shouldThrowStripePaymentException_whenCreateRefundFails() {
         StubFactory.stubPost(PATH_REFUNDS, 400, "stripe/error/already_refunded.json");
 
-        assertThatThrownBy(() -> stripeService.createRefund(PAYMENT_INTENT_ID, RefundReason.DUPLICATE))
+        assertThatThrownBy(() -> stripeService.createRefund(PAYMENT_INTENT_ID, RefundReason.DUPLICATE, 1L))
                 .isInstanceOf(StripePaymentException.class);
     }
 

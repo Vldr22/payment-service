@@ -38,7 +38,8 @@ public class SupportFacadeService {
 
         String stripeRefundId = stripeService.createRefund(
                 refund.getPayment().getStripePaymentIntentId(),
-                refund.getReason()
+                refund.getReason(),
+                refund.getId()
         );
 
         refundService.approveRefund(refund, reviewer, stripeRefundId);
