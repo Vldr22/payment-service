@@ -13,7 +13,7 @@ public record SubscriptionResponse(
         SubscriptionType subscriptionType,
 
         @Schema(description = "Статус подписки", example = "ACTIVE",
-                allowableValues = {"ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"})
+                allowableValues = {"ACTIVE", "PAST_DUE", "PROCESSING", "SUSPENDED", "CANCELLED"})
         SubscriptionStatus subscriptionStatus,
 
         @Schema(description = "Сумма списания", example = "9.99")

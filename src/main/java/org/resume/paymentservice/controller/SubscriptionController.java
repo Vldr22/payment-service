@@ -39,8 +39,8 @@ public class SubscriptionController {
     }
 
     @Operation(summary = "Получение подписки",
-            description = "Возвращает текущую активную подписку клиента.")
-    @ApiResponse(responseCode = "404", description = "Активная подписка не найдена")
+            description = "Возвращает текущую подписку клиента, если она не отменена.")
+    @ApiResponse(responseCode = "404", description = "Текущая подписка не найдена")
     @GetMapping
     public CommonResponse<SubscriptionResponse> getSubscription() {
         SubscriptionResponse response = subscriptionFacadeService.getSubscription();
@@ -49,7 +49,7 @@ public class SubscriptionController {
 
     @Operation(summary = "Отмена подписки",
             description = "Отменяет текущую подписку клиента.")
-    @ApiResponse(responseCode = "404", description = "Активная подписка не найдена")
+    @ApiResponse(responseCode = "404", description = "Текущая подписка не найдена")
     @PatchMapping("/cancel")
     public CommonResponse<SubscriptionResponse> cancelSubscription() {
         SubscriptionResponse response = subscriptionFacadeService.cancelSubscription();
@@ -57,8 +57,8 @@ public class SubscriptionController {
     }
 
     @Operation(summary = "История списаний",
-            description = "Возвращает все попытки списания по подписке — успешные и неуспешные.")
-    @ApiResponse(responseCode = "404", description = "Активная подписка не найдена")
+            description = "Возвращает все попытки списания по текущей подписке.")
+    @ApiResponse(responseCode = "404", description = "Текущая подписка не найдена")
     @GetMapping("/billing-history")
     public CommonResponse<List<BillingAttemptResponse>> getBillingHistory() {
         List<BillingAttemptResponse> response = subscriptionFacadeService.getBillingHistory();

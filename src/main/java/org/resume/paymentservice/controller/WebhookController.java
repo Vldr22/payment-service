@@ -37,8 +37,8 @@ public class WebhookController {
                     Неизвестные типы событий игнорируются.
                     Формат payload: [Stripe Events API](https://docs.stripe.com/api/events)
                     """)
-    @ApiResponse(responseCode = "200", description = "Событие успешно обработано")
-    @ApiResponse(responseCode = "400", description = "Невалидная подпись или дублирующееся событие")
+    @ApiResponse(responseCode = "200", description = "Событие обработано или пропущено при повторной доставке либо неподдерживаемом типе")
+    @ApiResponse(responseCode = "400", description = "Некорректная подпись или не удалось прочитать данные события")
     @SecurityRequirements
     @PostMapping("/stripe")
     public ResponseEntity<Void> stripe(
