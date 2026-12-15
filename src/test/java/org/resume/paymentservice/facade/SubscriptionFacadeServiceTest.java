@@ -30,7 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SubscriptionFacadeService — координация операций с подписками")
+@DisplayName("SubscriptionFacadeService - координация операций с подписками")
 class SubscriptionFacadeServiceTest {
 
     @Mock
@@ -62,14 +62,10 @@ class SubscriptionFacadeServiceTest {
                 .create();
     }
 
-    // createSubscription
-
-    /**
-     * Проверяет создание подписки — карта и тип берутся из запроса,
-     * результат маппится в SubscriptionResponse.
-     */
     @Test
-    void shouldCreateSubscription_andReturnResponse() {
+    @DisplayName("Создаёт подписку с картой текущего пользователя")
+    void createSubscription_shouldReturnSubscription_whenCardBelongsToCurrentUser() {
+        // given
         CreateSubscriptionRequest request = new CreateSubscriptionRequest(
                 SubscriptionType.BASIC, savedCard.getId());
 
@@ -77,54 +73,49 @@ class SubscriptionFacadeServiceTest {
         when(savedCardService.getCardByIdAndUser(savedCard.getId(), user)).thenReturn(savedCard);
         when(subscriptionService.create(user, savedCard, SubscriptionType.BASIC)).thenReturn(subscription);
 
+        // when
         SubscriptionResponse result = subscriptionFacadeService.createSubscription(request);
 
+        // then
         assertThat(result).isNotNull();
         assertThat(result.subscriptionType()).isEqualTo(subscription.getSubscriptionType());
         verify(subscriptionService).create(user, savedCard, SubscriptionType.BASIC);
     }
 
-    // getSubscription
-
-    /**
-     * Возвращает текущую подписку пользователя.
-     */
     @Test
-    void shouldReturnSubscription_forCurrentUser() {
+    @DisplayName("Возвращает подписку текущего пользователя")
+    void getSubscription_shouldReturnSubscription_whenCurrentUserHasSubscription() {
+        // given
         when(userService.getCurrentUser()).thenReturn(user);
         when(subscriptionService.findByUserId(user.getId())).thenReturn(subscription);
 
+        // when
         SubscriptionResponse result = subscriptionFacadeService.getSubscription();
 
+        // then
         assertThat(result).isNotNull();
         assertThat(result.subscriptionStatus()).isEqualTo(subscription.getSubscriptionStatus());
     }
 
-    // cancelSubscription
-
-    /**
-     * Проверяет отмену подписки, — подписка находится по пользователю
-     * и передаётся в сервис для отмены.
-     */
     @Test
-    void shouldCancelSubscription_andReturnResponse() {
+    @DisplayName("Передаёт подписку текущего пользователя на отмену")
+    void cancelSubscription_shouldDelegateCancellation_whenCurrentUserHasSubscription() {
+        // given
         when(userService.getCurrentUser()).thenReturn(user);
         when(subscriptionService.findByUserId(user.getId())).thenReturn(subscription);
 
+        // when
         SubscriptionResponse result = subscriptionFacadeService.cancelSubscription();
 
+        // then
         assertThat(result).isNotNull();
         verify(subscriptionService).cancel(subscription);
     }
 
-    // getBillingHistory
-
-    /**
-     * Проверяет получение истории биллинга, — список попыток списания
-     * маппится в список ответов.
-     */
     @Test
-    void shouldReturnBillingHistory_asMappedResponseList() {
+    @DisplayName("Возвращает историю попыток списания по подписке")
+    void getBillingHistory_shouldReturnMappedAttempts_whenSubscriptionHasAttempts() {
+        // given
         List<BillingAttempt> attempts = List.of(
                 Instancio.of(BillingAttempt.class)
                         .set(field(BillingAttempt::getSubscription), subscription)
@@ -138,8 +129,10 @@ class SubscriptionFacadeServiceTest {
         when(subscriptionService.findByUserId(user.getId())).thenReturn(subscription);
         when(billingAttemptService.findAllBySubscriptionId(subscription.getId())).thenReturn(attempts);
 
+        // when
         List<BillingAttemptResponse> result = subscriptionFacadeService.getBillingHistory();
 
+        // then
         assertThat(result).hasSize(2);
         verify(billingAttemptService).findAllBySubscriptionId(subscription.getId());
     }

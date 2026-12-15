@@ -28,7 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("UserService — управление клиентами и Spring Security контекстом")
+@DisplayName("UserService - управление клиентами и Spring Security контекстом")
 class UserServiceTest {
 
     private static final String PHONE = "+79001234567";
@@ -54,114 +54,105 @@ class UserServiceTest {
         SecurityContextHolder.clearContext();
     }
 
-    // getUserById
-
-    /**
-     * Возвращает пользователя по-существующему ID.
-     */
     @Test
-    void shouldReturnUser_whenIdExists() {
+    @DisplayName("Находит пользователя по ID")
+    void getUserById_shouldReturnUser_whenIdExists() {
+        // given
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
 
+        // when
         User result = userService.getUserById(user.getId());
 
+        // then
         assertThat(result).isEqualTo(user);
     }
 
-    /**
-     * Бросает NotFoundException если пользователь с таким ID не найден.
-     */
     @Test
-    void shouldThrowNotFound_whenUserIdNotExist() {
+    @DisplayName("Сообщает об отсутствии пользователя по ID")
+    void getUserById_shouldThrowNotFound_whenIdIsUnknown() {
+        // given
         when(userRepository.findById(1L)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> userService.getUserById(1L))
                 .isInstanceOf(NotFoundException.class);
     }
 
-    // getUserByPhone
-
-    /**
-     * Возвращает пользователя по существующему номеру телефона.
-     */
     @Test
-    void shouldReturnUser_whenPhoneExists() {
+    @DisplayName("Находит пользователя по номеру телефона")
+    void getUserByPhone_shouldReturnUser_whenPhoneExists() {
+        // given
         when(userRepository.findByPhone(PHONE)).thenReturn(Optional.of(user));
 
+        // when
         User result = userService.getUserByPhone(PHONE);
 
+        // then
         assertThat(result).isEqualTo(user);
     }
 
-    /**
-     * Бросает NotFoundException если пользователь с таким номером не найден.
-     */
     @Test
-    void shouldThrowNotFound_whenPhoneNotExist() {
+    @DisplayName("Сообщает об отсутствии пользователя по номеру телефона")
+    void getUserByPhone_shouldThrowNotFound_whenPhoneIsUnknown() {
+        // given
         when(userRepository.findByPhone(PHONE)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> userService.getUserByPhone(PHONE))
                 .isInstanceOf(NotFoundException.class);
     }
 
-    // createClient
-
-    /**
-     * Проверяет успешное создание клиента с ролью ROLE_USER.
-     * Телефон уникален — дубликатов нет.
-     */
     @Test
-    void shouldCreateClient_whenPhoneNotTaken() {
+    @DisplayName("Создаёт клиента со свободным номером телефона")
+    void createClient_shouldCreateClient_whenPhoneIsFree() {
+        // given
         when(userRepository.existsByPhone(PHONE)).thenReturn(false);
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
+        // when
         User result = userService.createClient("Иван", "Иванов", "Иванович", PHONE);
 
+        // then
         assertThat(result.getPhone()).isEqualTo(PHONE);
         assertThat(result.getName()).isEqualTo("Иван");
         verify(userRepository).save(any(User.class));
     }
 
-    /**
-     * Нельзя создать клиента с уже занятым номером телефона.
-     */
     @Test
-    void shouldThrowAlreadyExists_whenPhoneAlreadyTaken() {
+    @DisplayName("Запрещает повторную регистрацию номера")
+    void createClient_shouldRejectRegistration_whenPhoneIsTaken() {
+        // given
         when(userRepository.existsByPhone(PHONE)).thenReturn(true);
 
+        // when / then
         assertThatThrownBy(() -> userService.createClient("Иван", "Иванов", "Иванович", PHONE))
                 .isInstanceOf(AlreadyExistsException.class);
     }
 
-    // updateStripeCustomerId
-
-    /**
-     * Проверяет что Stripe Customer ID обновляется в БД
-     * и устанавливается на объекте пользователя.
-     */
     @Test
-    void shouldUpdateStripeCustomerId_inDbAndOnObject() {
+    @DisplayName("Обновляет ID клиента Stripe в БД и объекте пользователя")
+    void updateStripeCustomerId_shouldUpdateUserAndRepository_whenCustomerIdIsProvided() {
+        // when
         userService.updateStripeCustomerId(user, STRIPE_CLIENT_ID);
 
+        // then
         assertThat(user.getStripeCustomerId()).isEqualTo(STRIPE_CLIENT_ID);
         verify(userRepository).updateStripeCustomerId(user.getId(), STRIPE_CLIENT_ID);
     }
 
-    // getCurrentUser
-
-    /**
-     * Проверяет что метод извлекает телефон из SecurityContext
-     * и возвращает соответствующего пользователя из БД.
-     */
     @Test
-    void shouldReturnCurrentUser_fromSecurityContext() {
+    @DisplayName("Находит текущего пользователя по номеру из контекста безопасности")
+    void getCurrentUser_shouldReturnCurrentUser_whenSecurityContextHasPhone() {
+        // given
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(PHONE, null, List.of())
         );
         when(userRepository.findByPhone(PHONE)).thenReturn(Optional.of(user));
 
+        // when
         User result = userService.getCurrentUser();
 
+        // then
         assertThat(result).isEqualTo(user);
     }
 }

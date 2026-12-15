@@ -24,13 +24,14 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.instancio.Select.field;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("StaffService — управление сотрудниками и аутентификацией")
+@DisplayName("StaffService - управление сотрудниками и аутентификацией")
 class StaffServiceTest {
 
     private static final String EMAIL = "staff@gmail.com";
@@ -62,205 +63,192 @@ class StaffServiceTest {
         SecurityContextHolder.clearContext();
     }
 
-    // getByEmail
-
-    /**
-     * Возвращает сотрудника по-существующему email.
-     */
     @Test
-    void shouldReturnStaff_whenEmailExists() {
+    @DisplayName("Находит сотрудника по email")
+    void getByEmail_shouldReturnStaff_whenEmailExists() {
+        // given
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
 
+        // when
         Staff result = staffService.getByEmail(EMAIL);
 
+        // then
         assertThat(result).isEqualTo(staff);
     }
 
-    /**
-     * Бросает NotFoundException если сотрудник с таким email не найден.
-     */
     @Test
-    void shouldThrowNotFound_whenEmailNotExist() {
+    @DisplayName("Сообщает об отсутствии сотрудника по email")
+    void getByEmail_shouldThrowNotFound_whenEmailIsUnknown() {
+        // given
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> staffService.getByEmail(EMAIL))
                 .isInstanceOf(NotFoundException.class);
     }
 
-    // createEmployee
-
-    /**
-     * Проверяет создание нового сотрудника с ролью ROLE_EMPLOYEE.
-     * Пароль должен быть закодирован перед сохранением.
-     */
     @Test
-    void shouldCreateEmployee_whenEmailNotTaken() {
+    @DisplayName("Создаёт сотрудника с хешем пароля")
+    void createEmployee_shouldCreateEmployeeWithEncodedPassword_whenEmailIsFree() {
+        // given
         when(staffRepository.existsByEmail(EMAIL)).thenReturn(false);
         when(passwordEncoder.encode(RAW_PASS)).thenReturn(ENCODED);
         when(staffRepository.save(any(Staff.class))).thenAnswer(inv -> inv.getArgument(0));
 
+        // when
         Staff result = staffService.createEmployee("Иван", "Иванов", "Иванович", EMAIL, RAW_PASS);
 
+        // then
         assertThat(result.getRole()).isEqualTo(Roles.ROLE_EMPLOYEE);
         assertThat(result.getPassword()).isEqualTo(ENCODED);
         verify(passwordEncoder).encode(RAW_PASS);
         verify(staffRepository).save(any(Staff.class));
     }
 
-    /**
-     * Нельзя создать сотрудника с уже занятым email.
-     */
     @Test
-    void shouldThrowAlreadyExists_whenEmailAlreadyTaken() {
+    @DisplayName("Запрещает повторную регистрацию email")
+    void createEmployee_shouldRejectCreation_whenEmailIsTaken() {
+        // given
         when(staffRepository.existsByEmail(EMAIL)).thenReturn(true);
 
+        // when / then
         assertThatThrownBy(() ->
                 staffService.createEmployee("Иван", "Иванов", "Иванович", EMAIL, RAW_PASS)
         ).isInstanceOf(AlreadyExistsException.class);
     }
 
-    // validateCredentials
-
-    /**
-     * Проверяет успешную валидацию логина и пароля.
-     * Возвращает сотрудника если всё верно.
-     */
     @Test
-    void shouldReturnStaff_whenCredentialsValid() {
+    @DisplayName("Возвращает сотрудника при корректных данных для входа")
+    void validateCredentials_shouldReturnStaff_whenCredentialsAreValid() {
+        // given
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
         when(passwordEncoder.matches(RAW_PASS, ENCODED)).thenReturn(true);
 
+        // when
         Staff result = staffService.validateCredentials(EMAIL, RAW_PASS);
 
+        // then
         assertThat(result).isEqualTo(staff);
     }
 
-    /**
-     * Бросает AuthException если пароль неверный.
-     */
     @Test
-    void shouldThrowAuthException_whenPasswordInvalid() {
+    @DisplayName("Отклоняет вход с неверным паролем")
+    void validateCredentials_shouldRejectLogin_whenPasswordIsInvalid() {
+        // given
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
         when(passwordEncoder.matches(RAW_PASS, ENCODED)).thenReturn(false);
 
+        // when / then
         assertThatThrownBy(() -> staffService.validateCredentials(EMAIL, RAW_PASS))
                 .isInstanceOf(AuthException.class);
     }
 
-    /**
-     * Бросает AuthException если пароль верный, но требуется его смена.
-     * Такой сотрудник не должен получить доступ до смены пароля.
-     */
     @Test
-    void shouldThrowAuthException_whenPasswordChangeRequired() {
+    @DisplayName("Требует сменить временный пароль при входе")
+    void validateCredentials_shouldRejectLogin_whenPasswordChangeIsRequired() {
+        // given
         staff.setPasswordChangeRequired(true);
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
         when(passwordEncoder.matches(RAW_PASS, ENCODED)).thenReturn(true);
 
+        // when / then
         assertThatThrownBy(() -> staffService.validateCredentials(EMAIL, RAW_PASS))
                 .isInstanceOf(AuthException.class);
     }
 
-    // setInitialPassword
-
-    /**
-     * Проверяет успешную установку начального пароля.
-     * Доступно только если у сотрудника выставлен флаг passwordChangeRequired.
-     */
     @Test
-    void shouldSetInitialPassword_whenChangeRequired() {
+    @DisplayName("Устанавливает первый пароль и снимает признак обязательной смены")
+    void setInitialPassword_shouldSetInitialPassword_whenChangeIsRequired() {
+        // given
         staff.setPasswordChangeRequired(true);
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
         when(passwordEncoder.encode(RAW_PASS)).thenReturn(ENCODED);
 
+        // when
         staffService.setInitialPassword(EMAIL, RAW_PASS);
 
+        // then
         verify(staffRepository).updatePassword(EMAIL, ENCODED);
         verify(staffRepository).clearPasswordChangeRequired(EMAIL);
     }
 
-    /**
-     * Бросает AuthException если сотрудник пытается установить начальный пароль
-     * когда флаг смены уже снят.
-     */
     @Test
-    void shouldThrowAuthException_whenPasswordChangeNotRequired() {
+    @DisplayName("Отклоняет повторную установку первого пароля")
+    void setInitialPassword_shouldRejectChange_whenInitialPasswordIsAlreadySet() {
+        // given
         staff.setPasswordChangeRequired(false);
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
 
+        // when / then
         assertThatThrownBy(() -> staffService.setInitialPassword(EMAIL, RAW_PASS))
                 .isInstanceOf(AuthException.class);
     }
 
-    // changePassword
-
-    /**
-     * Проверяет что новый пароль кодируется и сохраняется в БД.
-     */
     @Test
-    void shouldChangePassword_withEncodedValue() {
+    @DisplayName("Сохраняет хеш нового пароля")
+    void changePassword_shouldStoreEncodedPassword_whenPasswordChanges() {
+        // given
         when(passwordEncoder.encode(RAW_PASS)).thenReturn(ENCODED);
 
+        // when
         staffService.changePassword(EMAIL, RAW_PASS);
 
+        // then
         verify(passwordEncoder).encode(RAW_PASS);
         verify(staffRepository).updatePassword(EMAIL, ENCODED);
     }
 
-    // getCurrentStaff
-
-    /**
-     * Проверяет что метод извлекает email из SecurityContext
-     * и возвращает соответствующего сотрудника из БД.
-     */
     @Test
-    void shouldReturnCurrentStaff_fromSecurityContext() {
+    @DisplayName("Находит текущего сотрудника по email из контекста безопасности")
+    void getCurrentStaff_shouldReturnCurrentStaff_whenSecurityContextHasEmail() {
+        // given
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(EMAIL, null, List.of())
         );
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
 
+        // when
         Staff result = staffService.getCurrentStaff();
 
+        // then
         assertThat(result).isEqualTo(staff);
     }
 
-    // existsByEmail
-
-    /**
-     * Возвращает true если сотрудник с таким email существует.
-     */
     @Test
-    void shouldReturnTrue_whenEmailExists() {
+    @DisplayName("Подтверждает наличие сотрудника по email")
+    void existsByEmail_shouldReturnTrue_whenEmailExists() {
+        // given
         when(staffRepository.existsByEmail(EMAIL)).thenReturn(true);
 
+        // when
         boolean result = staffService.existsByEmail(EMAIL);
 
+        // then
         assertThat(result).isTrue();
     }
 
 // validatePassword
 
-    /**
-     * Не бросает исключений если пароль верный.
-     */
     @Test
-    void shouldPassValidation_whenPasswordCorrect() {
+    @DisplayName("Принимает верный пароль")
+    void validatePassword_shouldAcceptPassword_whenPasswordMatches() {
+        // given
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
         when(passwordEncoder.matches(RAW_PASS, ENCODED)).thenReturn(true);
 
-        staffService.validatePassword(EMAIL, RAW_PASS);
+        // when / then
+        assertThatNoException().isThrownBy(() -> staffService.validatePassword(EMAIL, RAW_PASS));
         // исключений не должно быть
     }
 
-    /**
-     * Бросает AuthException если пароль неверный.
-     */
     @Test
-    void shouldThrowAuthException_whenPasswordWrong() {
+    @DisplayName("Отклоняет неверный пароль")
+    void validatePassword_shouldRejectPassword_whenPasswordDoesNotMatch() {
+        // given
         when(staffRepository.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
         when(passwordEncoder.matches(RAW_PASS, ENCODED)).thenReturn(false);
 
+        // when / then
         assertThatThrownBy(() -> staffService.validatePassword(EMAIL, RAW_PASS))
                 .isInstanceOf(AuthException.class);
     }

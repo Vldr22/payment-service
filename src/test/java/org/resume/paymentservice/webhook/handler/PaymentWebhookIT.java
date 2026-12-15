@@ -4,6 +4,7 @@ import com.stripe.Stripe;
 import com.stripe.model.Event;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.resume.paymentservice.BaseIntegrationTest;
 import org.resume.paymentservice.model.entity.*;
@@ -92,28 +93,24 @@ class PaymentWebhookIT extends BaseIntegrationTest {
         userRepository.deleteAll();
     }
 
-    // ===== payment_intent.succeeded =====
-
-    /**
-     * Обычный платёж: webhook payload десериализуется, сохраняется в БД
-     * и статус платежа обновляется до SUCCEEDED.
-     */
     @Test
-    void shouldUpdatePaymentStatus_whenPaymentSucceededWebhookReceived() throws Exception {
+    @DisplayName("Обновляет статус успешного платежа по вебхуку")
+    void createWebhookEvent_shouldMarkPaymentSucceeded_whenPaymentSucceeds() throws Exception {
+        // given
         String payload = loadJson("stripe-events/payment_intent_succeeded.json");
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         Payment updated = paymentRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PaymentStatus.SUCCEEDED);
     }
 
-    /**
-     * Биллинг succeeded: webhook с метадатой billing обновляет статус платежа
-     * до SUCCEEDED и помечает попытку биллинга успешной.
-     */
     @Test
-    void shouldHandleBillingSucceeded_whenBillingWebhookReceived() throws Exception {
+    @DisplayName("Фиксирует успешное списание по подписке по вебхуку")
+    void createWebhookEvent_shouldRecordSuccessfulCharge_whenBillingSucceeds() throws Exception {
+        // given
         SavedCard savedCard = buildSavedCard();
         Subscription subscription = buildSubscription(savedCard);
         buildBillingAttempt(subscription);
@@ -121,8 +118,10 @@ class PaymentWebhookIT extends BaseIntegrationTest {
         String payload = loadJson("stripe-events/payment_intent_succeeded_billing.json")
                 .replace("{SUBSCRIPTION_ID}", String.valueOf(subscription.getId()));
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         Payment updatedPayment = paymentRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID).orElseThrow();
         BillingAttempt updatedAttempt = billingAttemptRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID).orElseThrow();
 
@@ -130,27 +129,24 @@ class PaymentWebhookIT extends BaseIntegrationTest {
         assertThat(updatedAttempt.getStatus()).isEqualTo(BillingAttemptStatus.SUCCEEDED);
     }
 
-    // ===== payment_intent.payment_failed =====
-
-    /**
-     * Обычный платёж: статус обновляется до FAILED.
-     */
     @Test
-    void shouldUpdatePaymentStatus_whenPaymentFailedWebhookReceived() throws Exception {
+    @DisplayName("Обновляет статус неудачного платежа по вебхуку")
+    void createWebhookEvent_shouldMarkPaymentFailed_whenPaymentFails() throws Exception {
+        // given
         String payload = loadJson("stripe-events/payment_intent_failed.json");
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         Payment updated = paymentRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PaymentStatus.FAILED);
     }
 
-    /**
-     * Биллинг failed: статус платежа обновляется до FAILED,
-     * попытка биллинга помечается неудачной.
-     */
     @Test
-    void shouldHandleBillingFailed_whenBillingFailedWebhookReceived() throws Exception {
+    @DisplayName("Фиксирует неудачную попытку списания по подписке")
+    void createWebhookEvent_shouldRecordFailedCharge_whenBillingFails() throws Exception {
+        // given
         SavedCard savedCard = buildSavedCard();
         Subscription subscription = buildSubscription(savedCard);
         buildBillingAttempt(subscription);
@@ -158,8 +154,10 @@ class PaymentWebhookIT extends BaseIntegrationTest {
         String payload = loadJson("stripe-events/payment_intent_failed_billing.json")
                 .replace("{SUBSCRIPTION_ID}", String.valueOf(subscription.getId()));
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         Payment updatedPayment = paymentRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID).orElseThrow();
         BillingAttempt updatedAttempt = billingAttemptRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID).orElseThrow();
 
@@ -167,60 +165,53 @@ class PaymentWebhookIT extends BaseIntegrationTest {
         assertThat(updatedAttempt.getStatus()).isEqualTo(BillingAttemptStatus.FAILED);
     }
 
-    // ===== payment_intent.processing =====
-
-    /**
-     * Платёж в обработке: статус обновляется до PROCESSING.
-     */
     @Test
-    void shouldUpdatePaymentStatus_whenPaymentProcessingWebhookReceived() throws Exception {
+    @DisplayName("Переводит платёж в PROCESSING по вебхуку")
+    void createWebhookEvent_shouldMarkPaymentProcessing_whenPaymentIsProcessing() throws Exception {
+        // given
         String payload = loadJson("stripe-events/payment_intent_processing.json");
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         Payment updated = paymentRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PaymentStatus.PROCESSING);
     }
 
-    // ===== payment_intent.canceled =====
-
-    /**
-     * Платёж отменён: статус обновляется до CANCELED.
-     */
     @Test
-    void shouldUpdatePaymentStatus_whenPaymentCanceledWebhookReceived() throws Exception {
+    @DisplayName("Отмечает платёж отменённым по вебхуку")
+    void createWebhookEvent_shouldMarkPaymentCanceled_whenPaymentIsCanceled() throws Exception {
+        // given
         String payload = loadJson("stripe-events/payment_intent_canceled.json");
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         Payment updated = paymentRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PaymentStatus.CANCELED);
     }
 
-    // ===== Дубликат =====
-
-    /**
-     * Повторная доставка того же события проходит без ошибки и не создаёт вторую запись:
-     * ответ об ошибке заставил бы Stripe повторять доставку трое суток.
-     */
     @Test
-    void shouldIgnoreDuplicateWebhookEvent() throws Exception {
+    @DisplayName("Сохраняет одну запись при повторной доставке события")
+    void createWebhookEvent_shouldIgnoreDuplicate_whenEventIsDeliveredAgain() throws Exception {
+        // given
         String payload = loadJson("stripe-events/payment_intent_succeeded.json");
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         assertThatNoException()
                 .isThrownBy(() -> webhookService.createWebhookEvent(payload, SIGNATURE_HEADER));
         assertThat(webhookEventRepository.count()).isEqualTo(1);
     }
 
-    // ===== Неподдерживаемый тип =====
-
-    /**
-     * Неподдерживаемый тип события игнорируется — ничего не сохраняется в БД.
-     */
     @Test
-    void shouldIgnoreUnsupportedEventType() throws Exception {
+    @DisplayName("Игнорирует событие неподдерживаемого типа")
+    void createWebhookEvent_shouldIgnoreEvent_whenTypeIsUnsupported() throws Exception {
+        // given
         String unsupportedType = "\"payment_intent.unknown_type\"";
         String unsupportedEventId = "\"evt_unsupported001\"";
 
@@ -228,19 +219,17 @@ class PaymentWebhookIT extends BaseIntegrationTest {
                 .replace("\"payment_intent.succeeded\"", unsupportedType)
                 .replace("\"evt_3T7PULRqnwyBFap61qfdBLPf\"", unsupportedEventId);
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         assertThat(webhookEventRepository.count()).isZero();
     }
 
-    // ===== charge.refunded / refund.failed =====
-
-    /**
-     * Возврат средств выполнен: статус платежа обновляется до REFUNDED,
-     * статус возврата обновляется до SUCCEEDED.
-     */
     @Test
-    void shouldUpdatePaymentStatus_whenRefundSucceededWebhookReceived() throws Exception {
+    @DisplayName("Отмечает успешный возврат в заявке и платеже")
+    void createWebhookEvent_shouldMarkPaymentRefunded_whenRefundSucceeds() throws Exception {
+        // given
         payment.setStatus(PaymentStatus.SUCCEEDED);
         paymentRepository.save(payment);
 
@@ -248,8 +237,10 @@ class PaymentWebhookIT extends BaseIntegrationTest {
 
         String payload = loadJson("stripe-events/refund_succeeded.json");
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         Payment updatedPayment = paymentRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID).orElseThrow();
         Refund updatedRefund = refundRepository.findByPaymentStripePaymentIntentIdAndStatus(
                 STRIPE_PAYMENT_ID, RefundStatus.SUCCEEDED).orElseThrow();
@@ -258,11 +249,10 @@ class PaymentWebhookIT extends BaseIntegrationTest {
         assertThat(updatedRefund.getStatus()).isEqualTo(RefundStatus.SUCCEEDED);
     }
 
-    /**
-     * Возврат средств не выполнен: статус возврата обновляется до FAILED.
-     */
     @Test
-    void shouldUpdateRefundStatus_whenRefundFailedWebhookReceived() throws Exception {
+    @DisplayName("Отмечает заявку как FAILED по вебхуку Stripe")
+    void createWebhookEvent_shouldMarkRefundFailed_whenRefundFails() throws Exception {
+        // given
         payment.setStatus(PaymentStatus.SUCCEEDED);
         paymentRepository.save(payment);
 
@@ -270,15 +260,15 @@ class PaymentWebhookIT extends BaseIntegrationTest {
 
         String payload = loadJson("stripe-events/refund_failed.json");
 
+        // when
         webhookService.createWebhookEvent(payload, SIGNATURE_HEADER);
 
+        // then
         Refund updatedRefund = refundRepository.findByPaymentStripePaymentIntentIdAndStatus(
                 STRIPE_PAYMENT_ID, RefundStatus.FAILED).orElseThrow();
 
         assertThat(updatedRefund.getStatus()).isEqualTo(RefundStatus.FAILED);
     }
-
-    // ===== Helpers =====
 
     /**
      * Создаёт и сохраняет тестовую карту для указанного пользователя.

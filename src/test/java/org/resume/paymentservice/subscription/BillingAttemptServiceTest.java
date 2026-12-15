@@ -29,13 +29,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("BillingAttemptService — операции с попытками биллинга")
+@DisplayName("BillingAttemptService - операции с попытками биллинга")
 class BillingAttemptServiceTest {
 
-    private static final String STRIPE_PAYMENT_ID      = "pi_existing_123";
-    private static final String NONEXISTENT_STRIPE_ID  = "pi_nonexistent_999";
-    private static final String ERROR_MESSAGE          = "Card declined";
-    private static final LocalDateTime BILLING_PERIOD  = LocalDateTime.of(2026, 1, 1, 9, 0);
+    private static final String STRIPE_PAYMENT_ID = "pi_existing_123";
+    private static final String NONEXISTENT_STRIPE_ID = "pi_nonexistent_999";
+    private static final String ERROR_MESSAGE = "Card declined";
+    private static final LocalDateTime BILLING_PERIOD = LocalDateTime.of(2026, 1, 1, 9, 0);
 
     @Mock
     private BillingAttemptRepository billingAttemptRepository;
@@ -56,20 +56,19 @@ class BillingAttemptServiceTest {
                 .create();
     }
 
-    // findOrCreatePending
-    /**
-     * Проверяет создание новой попытки биллинга со статусом PENDING.
-     * Номер попытки, подписка и период должны корректно сохраниться.
-     */
     @Test
-    void shouldCreatePendingAttempt_whenPeriodNotBilledYet() {
+    @DisplayName("Создаёт попытку списания за новый период")
+    void findOrCreatePending_shouldCreatePendingAttempt_whenPeriodHasNoAttempt() {
+        // given
         when(billingAttemptRepository.findBySubscriptionIdAndBillingPeriod(subscription.getId(), BILLING_PERIOD))
                 .thenReturn(Optional.empty());
         when(billingAttemptRepository.save(any(BillingAttempt.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
 
+        // when
         BillingAttempt result = billingAttemptService.findOrCreatePending(subscription, 1, BILLING_PERIOD);
 
+        // then
         assertThat(result.getStatus()).isEqualTo(BillingAttemptStatus.PENDING);
         assertThat(result.getSubscription()).isEqualTo(subscription);
         assertThat(result.getAttemptNumber()).isEqualTo(1);
@@ -77,32 +76,31 @@ class BillingAttemptServiceTest {
         verify(billingAttemptRepository).save(any(BillingAttempt.class));
     }
 
-    /**
-     * Повторный прогон за тот же период переиспользует существующую попытку,
-     * а не создаёт новую — иначе подписка списалась бы дважды.
-     */
     @Test
-    void shouldReuseExistingAttempt_whenPeriodAlreadyStarted() {
+    @DisplayName("Возвращает существующую попытку за тот же период")
+    void findOrCreatePending_shouldReuseAttempt_whenPeriodAlreadyStarted() {
+        // given
         when(billingAttemptRepository.findBySubscriptionIdAndBillingPeriod(subscription.getId(), BILLING_PERIOD))
                 .thenReturn(Optional.of(attempt));
 
+        // when
         BillingAttempt result = billingAttemptService.findOrCreatePending(subscription, 1, BILLING_PERIOD);
 
+        // then
         assertThat(result).isEqualTo(attempt);
         verify(billingAttemptRepository, never()).save(any(BillingAttempt.class));
     }
 
-    // markSucceeded
-    /**
-     * После успешного списания попытка помечается как SUCCEEDED,
-     * к ней привязывается платёж и Stripe ID.
-     */
     @Test
-    void shouldMarkAttemptSucceeded_withPaymentAndStripeId() {
+    @DisplayName("Записывает платёж и ID Stripe для успешной попытки")
+    void markSucceeded_shouldRecordPayment_whenChargeSucceeds() {
+        // given
         Payment payment = Instancio.create(Payment.class);
 
+        // when
         billingAttemptService.markSucceeded(attempt, payment, STRIPE_PAYMENT_ID);
 
+        // then
         assertThat(attempt.getStatus()).isEqualTo(BillingAttemptStatus.SUCCEEDED);
         assertThat(attempt.getPayment()).isEqualTo(payment);
         assertThat(attempt.getStripePaymentIntentId()).isEqualTo(STRIPE_PAYMENT_ID);
@@ -110,65 +108,67 @@ class BillingAttemptServiceTest {
         verify(billingAttemptRepository).save(attempt);
     }
 
-    // markFailed
-    /**
-     * При неудачном списании попытка помечается как FAILED
-     * с сообщением об ошибке и временем выполнения.
-     */
     @Test
-    void shouldMarkAttemptFailed_withErrorMessage() {
+    @DisplayName("Записывает причину неудачного списания")
+    void markFailed_shouldRecordError_whenChargeFails() {
+        // when
         billingAttemptService.markFailed(attempt, ERROR_MESSAGE);
 
+        // then
         assertThat(attempt.getStatus()).isEqualTo(BillingAttemptStatus.FAILED);
         assertThat(attempt.getErrorMessage()).isEqualTo(ERROR_MESSAGE);
         assertThat(attempt.getExecutedAt()).isNotNull();
         verify(billingAttemptRepository).save(attempt);
     }
 
-    // findByStripePaymentIntentId
-    /** Возвращает попытку биллинга по-существующему Stripe ID. */
     @Test
-    void shouldReturnAttempt_whenStripeIdExists() {
+    @DisplayName("Находит попытку по ID платежа Stripe")
+    void findByStripePaymentIntentId_shouldReturnAttempt_whenStripeIdExists() {
+        // given
         when(billingAttemptRepository.findByStripePaymentIntentId(STRIPE_PAYMENT_ID))
                 .thenReturn(Optional.of(attempt));
 
+        // when
         BillingAttempt result = billingAttemptService.findByStripePaymentIntentId(STRIPE_PAYMENT_ID);
 
+        // then
         assertThat(result).isEqualTo(attempt);
     }
 
-    /** Бросает NotFoundException если попытка с таким Stripe ID не найдена. */
     @Test
-    void shouldThrowNotFound_whenStripeIdNotExist() {
+    @DisplayName("Сообщает об отсутствии попытки по ID Stripe")
+    void findByStripePaymentIntentId_shouldThrowNotFound_whenStripeIdIsUnknown() {
+        // given
         when(billingAttemptRepository.findByStripePaymentIntentId(NONEXISTENT_STRIPE_ID))
                 .thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> billingAttemptService.findByStripePaymentIntentId(NONEXISTENT_STRIPE_ID))
                 .isInstanceOf(NotFoundException.class);
     }
 
-    // findAllBySubscriptionId
-    /**
-     * Возвращает все попытки биллинга для конкретной подписки.
-     * Используется для отображения истории биллинга клиенту.
-     */
     @Test
-    void shouldReturnAllAttempts_forSubscription() {
+    @DisplayName("Возвращает историю попыток по подписке")
+    void findAllBySubscriptionId_shouldReturnAttempts_whenSubscriptionHasHistory() {
+        // given
         List<BillingAttempt> attempts = List.of(attempt, Instancio.create(BillingAttempt.class));
         when(billingAttemptRepository.findAllBySubscriptionId(subscription.getId()))
                 .thenReturn(attempts);
 
+        // when
         List<BillingAttempt> result = billingAttemptService.findAllBySubscriptionId(subscription.getId());
 
+        // then
         assertThat(result).hasSize(2).isEqualTo(attempts);
     }
 
-    // save
-    /** Проверяет что save делегирует сохранение в репозиторий. */
     @Test
-    void shouldSaveAttempt() {
+    @DisplayName("Передаёт попытку на сохранение")
+    void save_shouldSaveAttempt_whenAttemptIsProvided() {
+        // when
         billingAttemptService.save(attempt);
 
+        // then
         verify(billingAttemptRepository).save(attempt);
     }
 }

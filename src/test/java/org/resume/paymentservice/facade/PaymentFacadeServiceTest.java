@@ -34,7 +34,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("PaymentFacadeService — оркестрация платежей")
+@DisplayName("PaymentFacadeService - оркестрация платежей")
 class PaymentFacadeServiceTest {
 
     private static final String STRIPE_PAYMENT_ID = "pi_existing_123";
@@ -79,35 +79,29 @@ class PaymentFacadeServiceTest {
                 .build();
     }
 
-    // createPayment
-
-    /**
-     * Проверяет что при создании платежа вызывается Stripe,
-     * результат сохраняется в БД и возвращается ответ от Stripe.
-     */
     @Test
-    void shouldCreatePayment_andSaveToDb() {
+    @DisplayName("Возвращает ответ Stripe и передаёт платёж на сохранение")
+    void createPayment_shouldReturnAndSavePayment_whenStripeSucceeds() {
+        // given
         CreatePaymentRequest request = Instancio.create(CreatePaymentRequest.class);
 
         when(userService.getCurrentUser()).thenReturn(currentUser);
         when(stripeService.createStripePayment(eq(request), any())).thenReturn(stripeSuccessResponse);
         when(paymentService.savePayment(any())).thenReturn(payment);
 
+        // when
         PaymentResponse result = paymentFacadeService.createPayment(request);
 
+        // then
         assertThat(result).isEqualTo(stripeSuccessResponse);
         verify(paymentService).savePayment(any());
         verify(stripeService).createStripePayment(eq(request), any());
     }
 
-    // createRefund
-
-    /**
-     * Проверяет что запрос на возврат создаётся для платежа текущего пользователя
-     * и возвращается корректный RefundResponse.
-     */
     @Test
-    void shouldCreateRefund_forCurrentUserPayment() {
+    @DisplayName("Создаёт заявку на возврат по платежу текущего пользователя")
+    void createRefund_shouldRegisterRequest_whenPaymentBelongsToCurrentUser() {
+        // given
         RefundRequest request = Instancio.create(RefundRequest.class);
         Refund refund = Instancio.of(Refund.class)
                 .set(field(Refund::getPayment), payment)
@@ -119,19 +113,18 @@ class PaymentFacadeServiceTest {
         when(refundService.createRefundRequest(eq(payment), eq(currentUser), any()))
                 .thenReturn(refund);
 
+        // when
         var result = paymentFacadeService.createRefund(STRIPE_PAYMENT_ID, request);
 
+        // then
         assertThat(result).isNotNull();
         verify(refundService).createRefundRequest(eq(payment), eq(currentUser), any());
     }
 
-    // confirmPayment
-
-    /**
-     * Проверяет успешное подтверждение платежа: статус обновляется согласно ответу от Stripe.
-     */
     @Test
-    void shouldConfirmPayment_andUpdateStatus() {
+    @DisplayName("Сохраняет успешный статус после подтверждения в Stripe")
+    void confirmPayment_shouldUpdateStatus_whenStripeSucceeds() {
+        // given
         ConfirmPaymentRequest request = Instancio.create(ConfirmPaymentRequest.class);
 
         when(userService.getCurrentUser()).thenReturn(currentUser);
@@ -139,18 +132,18 @@ class PaymentFacadeServiceTest {
                 .thenReturn(payment);
         when(stripeService.confirmPayment(any(), any(), any())).thenReturn(stripeSuccessResponse);
 
+        // when
         PaymentResponse result = paymentFacadeService.confirmPayment(STRIPE_PAYMENT_ID, request);
 
+        // then
         assertThat(result).isEqualTo(stripeSuccessResponse);
         verify(paymentService).updatePaymentStatus(STRIPE_PAYMENT_ID, PaymentStatus.SUCCEEDED);
     }
 
-    /**
-     * Если Stripe бросает исключение при подтверждении, —
-     * платёж помечается как FAILED и исключение прокидывается дальше.
-     */
     @Test
-    void shouldMarkPaymentFailed_whenStripeThrowsOnConfirm() {
+    @DisplayName("Помечает платёж как FAILED при ошибке подтверждения")
+    void confirmPayment_shouldMarkFailed_whenStripeThrows() {
+        // given
         ConfirmPaymentRequest request = Instancio.create(ConfirmPaymentRequest.class);
         StripePaymentException stripeEx = mock(StripePaymentException.class);
 
@@ -159,20 +152,17 @@ class PaymentFacadeServiceTest {
                 .thenReturn(payment);
         when(stripeService.confirmPayment(any(), any(), any())).thenThrow(stripeEx);
 
+        // when / then
         assertThatThrownBy(() -> paymentFacadeService.confirmPayment(STRIPE_PAYMENT_ID, request))
                 .isEqualTo(stripeEx);
 
         verify(paymentService).updatePaymentStatus(STRIPE_PAYMENT_ID, PaymentStatus.FAILED);
     }
 
-    // confirmPaymentWithSavedCard
-
-    /**
-     * Проверяет подтверждение через сохранённую карту:
-     * статус обновляется и карта привязывается к платежу.
-     */
     @Test
-    void shouldConfirmWithSavedCard_andAttachCard() {
+    @DisplayName("Обновляет статус платежа и сохраняет ссылку на карту")
+    void confirmPaymentWithSavedCard_shouldUpdateStatusAndCard_whenStripeSucceeds() {
+        // given
         SavedCard card = Instancio.create(SavedCard.class);
         ConfirmWithSavedCardRequest request = new ConfirmWithSavedCardRequest(card.getId(), "https://return.url");
 
@@ -182,19 +172,19 @@ class PaymentFacadeServiceTest {
         when(savedCardService.getCardByIdAndUser(card.getId(), currentUser)).thenReturn(card);
         when(stripeService.confirmPayment(any(), any(), any())).thenReturn(stripeSuccessResponse);
 
+        // when
         PaymentResponse result = paymentFacadeService.confirmPaymentWithSavedCard(STRIPE_PAYMENT_ID, request);
 
+        // then
         assertThat(result).isEqualTo(stripeSuccessResponse);
         verify(paymentService).updatePaymentStatus(STRIPE_PAYMENT_ID, PaymentStatus.SUCCEEDED);
         verify(paymentService).updateSavedCard(STRIPE_PAYMENT_ID, card);
     }
 
-    /**
-     * Если Stripe падает при оплате сохранённой картой, —
-     * платёж помечается FAILED, исключение прокидывается.
-     */
     @Test
-    void shouldMarkPaymentFailed_whenStripeThrowsOnSavedCardConfirm() {
+    @DisplayName("Помечает платёж как FAILED без привязки карты при ошибке Stripe")
+    void confirmPaymentWithSavedCard_shouldMarkFailed_whenStripeThrows() {
+        // given
         SavedCard card = Instancio.create(SavedCard.class);
         ConfirmWithSavedCardRequest request = new ConfirmWithSavedCardRequest(card.getId(), "https://return.url");
         StripePaymentException stripeEx = mock(StripePaymentException.class);
@@ -205,6 +195,7 @@ class PaymentFacadeServiceTest {
         when(savedCardService.getCardByIdAndUser(card.getId(), currentUser)).thenReturn(card);
         when(stripeService.confirmPayment(any(), any(), any())).thenThrow(stripeEx);
 
+        // when / then
         assertThatThrownBy(() ->
                 paymentFacadeService.confirmPaymentWithSavedCard(STRIPE_PAYMENT_ID, request))
                 .isEqualTo(stripeEx);
@@ -213,13 +204,10 @@ class PaymentFacadeServiceTest {
         verify(paymentService, never()).updateSavedCard(any(), any());
     }
 
-    // getPaymentStatus
-
-    /**
-     * Проверяет что статус обновляется в БД когда Stripe возвращает новый статус.
-     */
     @Test
-    void shouldUpdateStatus_whenStripeStatusDiffers() {
+    @DisplayName("Обновляет локальный статус по ответу Stripe")
+    void getPaymentStatus_shouldUpdateLocalStatus_whenStripeReturnsSucceeded() {
+        // given
         payment = Instancio.of(Payment.class)
                 .set(field(Payment::getUser), currentUser)
                 .set(field(Payment::getStripePaymentIntentId), STRIPE_PAYMENT_ID)
@@ -231,8 +219,10 @@ class PaymentFacadeServiceTest {
                 .thenReturn(payment);
         when(stripeService.getPaymentStatus(STRIPE_PAYMENT_ID)).thenReturn(stripeSuccessResponse);
 
+        // when
         paymentFacadeService.getPaymentStatus(STRIPE_PAYMENT_ID);
 
+        // then
         verify(paymentService).updatePaymentStatus(STRIPE_PAYMENT_ID, PaymentStatus.SUCCEEDED);
     }
 

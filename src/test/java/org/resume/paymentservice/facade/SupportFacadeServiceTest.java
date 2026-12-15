@@ -25,10 +25,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.instancio.Select.field;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SupportFacadeService — обработка возвратов сотрудниками поддержки")
+@DisplayName("SupportFacadeService - обработка возвратов сотрудниками поддержки")
 class SupportFacadeServiceTest {
 
     private static final String STRIPE_REFUND_ID = "re_test_123";
@@ -62,37 +63,33 @@ class SupportFacadeServiceTest {
                 .create();
     }
 
-    // getPendingRefunds
-
-    /**
-     * Возвращает список возвратов в статусе PENDING,
-     * смапленных в RefundDetailResponse.
-     */
     @Test
-    void shouldReturnPendingRefunds_asMappedResponseList() {
+    @DisplayName("Возвращает заявки, ожидающие решения поддержки")
+    void getPendingRefunds_shouldReturnMappedRefunds_whenPendingRefundsExist() {
+        // given
         when(refundService.findPendingRefunds()).thenReturn(List.of(refund));
 
+        // when
         List<RefundDetailResponse> result = supportFacadeService.getPendingRefunds();
 
+        // then
         assertThat(result).hasSize(1);
         assertThat(result.getFirst().refundId()).isEqualTo(refund.getId());
     }
 
-    // approveRefund
-
-    /**
-     * Проверяет одобрение возврата — статус валидируется, возврат создаётся в Stripe,
-     * и refund помечается как APPROVED с привязкой Stripe ID.
-     */
     @Test
-    void shouldApproveRefund_andCallStripe() {
+    @DisplayName("Запрашивает возврат в Stripe и сохраняет результат одобрения")
+    void approveRefund_shouldRequestStripeRefund_whenRequestIsPending() {
+        // given
         when(staffService.getCurrentStaff()).thenReturn(reviewer);
         when(refundService.findById(refund.getId())).thenReturn(refund);
         when(stripeService.createRefund(any(), any(), any())).thenReturn(STRIPE_REFUND_ID);
         when(refundService.approveRefund(refund, reviewer, STRIPE_REFUND_ID)).thenReturn(refund);
 
+        // when
         RefundDetailResponse result = supportFacadeService.approveRefund(refund.getId());
 
+        // then
         assertThat(result).isNotNull();
         verify(refundService).validatePendingStatus(refund);
         verify(stripeService).createRefund(
@@ -103,21 +100,20 @@ class SupportFacadeServiceTest {
         verify(refundService).approveRefund(refund, reviewer, STRIPE_REFUND_ID);
     }
 
-    // rejectRefund
-
-    /**
-     * Проверяет отклонение возврата — статус валидируется,
-     * Stripe не вызывается, refund помечается как REJECTED.
-     */
     @Test
-    void shouldRejectRefund_withoutCallingStripe() {
+    @DisplayName("Отклоняет заявку без вызова Stripe")
+    void rejectRefund_shouldRejectWithoutStripe_whenRequestIsPending() {
+        // given
         when(staffService.getCurrentStaff()).thenReturn(reviewer);
         when(refundService.findById(refund.getId())).thenReturn(refund);
 
+        // when
         RefundDetailResponse result = supportFacadeService.rejectRefund(refund.getId());
 
+        // then
         assertThat(result).isNotNull();
         verify(refundService).validatePendingStatus(refund);
         verify(refundService).rejectRefund(refund, reviewer);
+        verifyNoInteractions(stripeService);
     }
 }

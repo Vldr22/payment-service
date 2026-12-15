@@ -29,7 +29,7 @@ import static org.instancio.Select.field;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("PaymentService — операции с платежами в БД")
+@DisplayName("PaymentService - операции с платежами в БД")
 class PaymentServiceTest {
 
     private static final String EXISTING_STRIPE_ID = "pi_existing_123";
@@ -65,14 +65,10 @@ class PaymentServiceTest {
                 .create();
     }
 
-    // savePayment
-
-    /**
-     * Проверяет, что savePayment создаёт Payment со статусом PENDING
-     * и корректно маппит все поля из PaymentCreationData.
-     */
     @Test
-    void shouldSavePayment_withPendingStatusAndCorrectFields() {
+    @DisplayName("Сохраняет новый платёж со статусом PENDING")
+    void savePayment_shouldSavePendingPayment_whenDataIsValid() {
+        // given
         PaymentCreationData data = Instancio.of(PaymentCreationData.class)
                 .set(field(PaymentCreationData::getUserId), owner.getId())
                 .create();
@@ -80,8 +76,10 @@ class PaymentServiceTest {
         when(userService.getUserById(owner.getId())).thenReturn(owner);
         when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
 
+        // when
         Payment result = paymentService.savePayment(data);
 
+        // then
         assertThat(result.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(result.getUser()).isEqualTo(owner);
         assertThat(result.getStripePaymentIntentId()).isEqualTo(data.getStripePaymentIntentId());
@@ -89,14 +87,10 @@ class PaymentServiceTest {
         verify(paymentRepository).save(any(Payment.class));
     }
 
-    // saveBillingPayment
-
-    /**
-     * Проверяет, что saveBillingPayment сохраняет биллинговый платёж
-     * со статусом PENDING, привязанными картой и пользователем из подписки.
-     */
     @Test
-    void shouldSaveBillingPayment_withPendingStatusAndLinkedCard() {
+    @DisplayName("Сохраняет платёж по подписке с привязанной картой")
+    void saveBillingPayment_shouldSavePendingPaymentWithCard_whenPaymentIsNew() {
+        // given
         Subscription subscription = Instancio.of(Subscription.class)
                 .set(field(Subscription::getUser), owner)
                 .create();
@@ -104,94 +98,86 @@ class PaymentServiceTest {
         PaymentIntent paymentIntent = buildPaymentIntent(BILLING_STRIPE_ID);
         when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
 
+        // when
         Payment result = paymentService.saveBillingPayment(paymentIntent, subscription);
 
+        // then
         assertThat(result.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(result.getUser()).isEqualTo(owner);
         assertThat(result.getSavedCard()).isEqualTo(subscription.getSavedCard());
         assertThat(result.getStripePaymentIntentId()).isEqualTo(BILLING_STRIPE_ID);
     }
 
-    // findByStripePaymentIntentId
-
-    /**
-     * Проверяет, что метод возвращает платёж по-существующему Stripe ID.
-     */
     @Test
-    void shouldReturnPayment_whenStripeIdExists() {
+    @DisplayName("Находит платёж по ID Stripe")
+    void findByStripePaymentIntentId_shouldReturnPayment_whenIdExists() {
+        // given
         when(paymentRepository.findByStripePaymentIntentId(EXISTING_STRIPE_ID))
                 .thenReturn(Optional.of(payment));
 
+        // when
         Payment result = paymentService.findByStripePaymentIntentId(EXISTING_STRIPE_ID);
 
+        // then
         assertThat(result).isEqualTo(payment);
     }
 
-    /**
-     * Проверяет, что метод бросает NotFoundException
-     * когда платёж с указанным Stripe ID не существует в системе.
-     */
     @Test
-    void shouldThrowNotFound_whenStripeIdNotExist() {
+    @DisplayName("Сообщает об отсутствии платежа по ID Stripe")
+    void findByStripePaymentIntentId_shouldThrowNotFound_whenIdIsUnknown() {
+        // given
         when(paymentRepository.findByStripePaymentIntentId(NONEXISTENT_STRIPE_ID))
                 .thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> paymentService.findByStripePaymentIntentId(NONEXISTENT_STRIPE_ID))
                 .isInstanceOf(NotFoundException.class);
     }
 
-    // findByStripePaymentIntentIdAndUser
-
-    /**
-     * Проверяет, что метод возвращает платёж
-     * когда запрашивающий пользователь является владельцем платежа.
-     */
     @Test
-    void shouldReturnPayment_whenRequesterIsOwner() {
+    @DisplayName("Возвращает платёж владельцу")
+    void findByStripePaymentIntentIdAndUser_shouldReturnPayment_whenUserOwnsPayment() {
+        // given
         when(paymentRepository.findByStripePaymentIntentId(EXISTING_STRIPE_ID))
                 .thenReturn(Optional.of(payment));
 
+        // when
         Payment result = paymentService.findByStripePaymentIntentIdAndUser(EXISTING_STRIPE_ID, owner);
 
+        // then
         assertThat(result).isEqualTo(payment);
     }
 
-    /**
-     * Проверяет, что метод бросает AccessDeniedException
-     * когда платёж принадлежит другому пользователю (защита от доступа к чужим данным).
-     */
     @Test
-    void shouldThrowAccessDenied_whenRequesterIsNotOwner() {
+    @DisplayName("Запрещает доступ к чужому платежу")
+    void findByStripePaymentIntentIdAndUser_shouldDenyAccess_whenUserDoesNotOwnPayment() {
+        // given
         when(paymentRepository.findByStripePaymentIntentId(EXISTING_STRIPE_ID))
                 .thenReturn(Optional.of(payment));
 
+        // when / then
         assertThatThrownBy(() ->
                 paymentService.findByStripePaymentIntentIdAndUser(EXISTING_STRIPE_ID, anotherUser)
         ).isInstanceOf(AccessDeniedException.class);
     }
 
-    /**
-     * Проверяет, что метод бросает NotFoundException
-     * когда платёж с указанным Stripe ID отсутствует в системе.
-     */
     @Test
-    void shouldThrowNotFound_whenPaymentDoesNotExist() {
+    @DisplayName("Сообщает об отсутствии платежа")
+    void findByStripePaymentIntentIdAndUser_shouldThrowNotFound_whenPaymentIsMissing() {
+        // given
         when(paymentRepository.findByStripePaymentIntentId(NONEXISTENT_STRIPE_ID))
                 .thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() ->
                 paymentService.findByStripePaymentIntentIdAndUser(NONEXISTENT_STRIPE_ID, owner)
         ).isInstanceOf(NotFoundException.class);
     }
 
-    // updatePaymentStatus
-
-    /**
-     * Проверяет, что статус платежа обновляется и платёж сохраняется в БД
-     * когда новый статус отличается от текущего.
-     */
     @Test
-    void shouldUpdateStatus_whenStatusChanged() {
+    @DisplayName("Сохраняет допустимый новый статус платежа")
+    void updatePaymentStatus_shouldSaveNewStatus_whenTransitionIsAllowed() {
+        // given
         payment = Instancio.of(Payment.class)
                 .set(field(Payment::getUser), owner)
                 .set(field(Payment::getStripePaymentIntentId), EXISTING_STRIPE_ID)
@@ -201,17 +187,18 @@ class PaymentServiceTest {
         when(paymentRepository.findByStripePaymentIntentId(EXISTING_STRIPE_ID))
                 .thenReturn(Optional.of(payment));
 
+        // when
         paymentService.updatePaymentStatus(EXISTING_STRIPE_ID, PaymentStatus.SUCCEEDED);
 
+        // then
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.SUCCEEDED);
         verify(paymentRepository).save(payment);
     }
 
-    /**
-     * Проверяет, что save не вызывается когда новый статус совпадает с текущим (оптимизация лишних запросов в БД).
-     */
     @Test
-    void shouldSkipSave_whenStatusNotChanged() {
+    @DisplayName("Пропускает запись при неизменном статусе")
+    void updatePaymentStatus_shouldSkipSave_whenStatusIsUnchanged() {
+        // given
         payment = Instancio.of(Payment.class)
                 .set(field(Payment::getUser), owner)
                 .set(field(Payment::getStripePaymentIntentId), EXISTING_STRIPE_ID)
@@ -221,16 +208,17 @@ class PaymentServiceTest {
         when(paymentRepository.findByStripePaymentIntentId(EXISTING_STRIPE_ID))
                 .thenReturn(Optional.of(payment));
 
+        // when
         paymentService.updatePaymentStatus(EXISTING_STRIPE_ID, PaymentStatus.PENDING);
 
+        // then
         verify(paymentRepository, never()).save(any());
     }
 
-    /**
-     * Проверяет, что опоздавшее событие processing не откатывает успешный платёж.
-     */
     @Test
-    void shouldSkipSave_whenTransitionNotAllowed() {
+    @DisplayName("Сохраняет текущий статус при недопустимом переходе")
+    void updatePaymentStatus_shouldKeepCurrentStatus_whenTransitionIsForbidden() {
+        // given
         payment = Instancio.of(Payment.class)
                 .set(field(Payment::getUser), owner)
                 .set(field(Payment::getStripePaymentIntentId), EXISTING_STRIPE_ID)
@@ -240,18 +228,18 @@ class PaymentServiceTest {
         when(paymentRepository.findByStripePaymentIntentId(EXISTING_STRIPE_ID))
                 .thenReturn(Optional.of(payment));
 
+        // when
         paymentService.updatePaymentStatus(EXISTING_STRIPE_ID, PaymentStatus.PROCESSING);
 
+        // then
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.SUCCEEDED);
         verify(paymentRepository, never()).save(any());
     }
 
-    /**
-     * Проверяет, что возвращённый платёж не становится успешным повторно:
-     * PaymentIntent в Stripe после возврата остаётся succeeded.
-     */
     @Test
-    void shouldSkipSave_whenPaymentRefunded() {
+    @DisplayName("Сохраняет статус REFUNDED при повторном подтверждении")
+    void updatePaymentStatus_shouldKeepRefundedStatus_whenPaymentIsRefunded() {
+        // given
         payment = Instancio.of(Payment.class)
                 .set(field(Payment::getUser), owner)
                 .set(field(Payment::getStripePaymentIntentId), EXISTING_STRIPE_ID)
@@ -261,31 +249,30 @@ class PaymentServiceTest {
         when(paymentRepository.findByStripePaymentIntentId(EXISTING_STRIPE_ID))
                 .thenReturn(Optional.of(payment));
 
+        // when
         paymentService.updatePaymentStatus(EXISTING_STRIPE_ID, PaymentStatus.SUCCEEDED);
 
+        // then
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
         verify(paymentRepository, never()).save(any());
     }
 
-    // updateSavedCard
-
-    /**
-     * Проверяет, что карта привязывается к платежу и обновлённый платёж сохраняется в БД.
-     */
     @Test
-    void shouldAttachCardToPayment() {
+    @DisplayName("Привязывает карту к платежу")
+    void updateSavedCard_shouldAttachCard_whenPaymentExists() {
+        // given
         SavedCard card = Instancio.create(SavedCard.class);
 
         when(paymentRepository.findByStripePaymentIntentId(EXISTING_STRIPE_ID))
                 .thenReturn(Optional.of(payment));
 
+        // when
         paymentService.updateSavedCard(EXISTING_STRIPE_ID, card);
 
+        // then
         assertThat(payment.getSavedCard()).isEqualTo(card);
         verify(paymentRepository).save(payment);
     }
-
-    // Фабричный метод для создания тестовых объектов
 
     /**
      * Создаёт замоканный PaymentIntent с заданным Stripe ID.

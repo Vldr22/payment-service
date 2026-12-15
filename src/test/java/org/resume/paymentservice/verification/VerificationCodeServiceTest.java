@@ -61,46 +61,44 @@ class VerificationCodeServiceTest {
         when(redissonClient.getAtomicLong(ATTEMPTS_KEY)).thenReturn(attempts);
     }
 
-    // sendCode
-
-    /**
-     * Проверяет что код сохраняется в Redis с настроенным TTL.
-     */
     @Test
-    void shouldSendCode_andStoreInRedisWithTtl() {
+    @DisplayName("Сохраняет SMS-код в Redis с ограниченным сроком действия")
+    void sendCode_shouldStoreCodeWithTtl_whenRecipientIsNotLocked() {
+        // given
         givenBucket();
 
+        // when
         verificationCodeService.sendCode(PHONE);
 
+        // then
         verify(bucket).set(anyString(), eq(Duration.ofSeconds(CODE_TTL_SECONDS)));
     }
 
-    /**
-     * Проверяет что код уходит в канал доставки, а не остаётся только в Redis.
-     */
     @Test
-    void shouldPassCodeToSmsSender() {
+    @DisplayName("Передаёт SMS-код и номер получателя отправителю")
+    void sendCode_shouldSendCodeToRecipient_whenRecipientIsNotLocked() {
+        // given
         givenBucket();
 
+        // when
         verificationCodeService.sendCode(PHONE);
 
+        // then
         verify(smsSender).send(eq(PHONE), anyString());
     }
 
-    /**
-     * Новый код не выдаётся, пока номер заблокирован после исчерпания попыток.
-     */
     @Test
-    void shouldRefuseNewCode_whenAttemptsExceeded() {
+    @DisplayName("Запрещает выдачу кода при исчерпании попыток")
+    void sendCode_shouldRejectNewCode_whenAttemptsAreExhausted() {
+        // given
         when(attempts.get()).thenReturn((long) MAX_ATTEMPTS);
 
+        // when / then
         assertThatThrownBy(() -> verificationCodeService.sendCode(PHONE))
                 .isInstanceOf(VerificationException.class);
 
         verify(smsSender, never()).send(anyString(), anyString());
     }
-
-    // verifyCode
 
     @Test
     @DisplayName("Успешное погашение кода сбрасывает счётчик попыток")
@@ -137,26 +135,26 @@ class VerificationCodeServiceTest {
         verify(bucket, never()).delete();
     }
 
-    /**
-     * Бросает VerificationException если код в Redis истёк или не существует.
-     */
     @Test
-    void shouldThrowVerificationException_whenCodeExpired() {
+    @DisplayName("Отклоняет истёкший код")
+    void verifyCode_shouldRejectCode_whenCodeHasExpired() {
+        // given
         givenBucket();
         when(bucket.get()).thenReturn(null);
 
+        // when / then
         assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
                 .isInstanceOf(VerificationException.class);
     }
 
-    /**
-     * Промах увеличивает счётчик и продлевает окно блокировки.
-     */
     @Test
-    void shouldCountFailedAttempt_whenCodeInvalid() {
+    @DisplayName("Учитывает попытку ввода неверного кода")
+    void verifyCode_shouldCountFailedAttempt_whenCodeDoesNotMatch() {
+        // given
         givenBucket();
         when(bucket.get()).thenReturn("999999");
 
+        // when / then
         assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
                 .isInstanceOf(VerificationException.class);
 
@@ -180,13 +178,13 @@ class VerificationCodeServiceTest {
         verify(bucket, never()).delete();
     }
 
-    /**
-     * Проверка кода недоступна, пока номер заблокирован.
-     */
     @Test
-    void shouldRefuseVerification_whenAttemptsExceeded() {
+    @DisplayName("Блокирует проверку кода при исчерпании попыток")
+    void verifyCode_shouldRejectVerification_whenAttemptsAreExhausted() {
+        // given
         when(attempts.get()).thenReturn((long) MAX_ATTEMPTS);
 
+        // when / then
         assertThatThrownBy(() -> verificationCodeService.verifyCode(PHONE, VALID_CODE))
                 .isInstanceOf(VerificationException.class);
 

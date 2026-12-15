@@ -36,7 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("BillingOrchestrator — списание по подписке")
+@DisplayName("BillingOrchestrator - списание по подписке")
 class BillingOrchestratorTest {
 
     private static final Long SUBSCRIPTION_ID = 1L;
@@ -76,100 +76,100 @@ class BillingOrchestratorTest {
         paymentIntent = mock(PaymentIntent.class);
     }
 
-    /**
-     * Подписка выходит из выборки планировщика до обращения к Stripe:
-     * иначе падение после списания приведёт к повторному списанию в следующем прогоне.
-     */
     @Test
-    void shouldMarkProcessing_beforeCallingStripe() {
+    @DisplayName("Помечает подписку как PROCESSING до запроса в Stripe")
+    void processSubscription_shouldMarkProcessing_whenChargeStarts() {
+        // given
         givenAttemptCreated();
         givenChargeSucceeds();
 
+        // when
         billingOrchestrator.processSubscription(subscription);
 
+        // then
         InOrder inOrder = inOrder(subscriptionService, stripeService);
         inOrder.verify(subscriptionService).markProcessing(subscription);
         inOrder.verify(stripeService).chargeWithSavedCard(any(BillingChargeData.class));
     }
 
-    /**
-     * Ключ идемпотентности собирается из подписки и периода: повторный запрос
-     * с тем же ключом вернёт созданный ранее PaymentIntent вместо нового списания.
-     */
     @Test
-    void shouldSendIdempotencyKey_builtFromSubscriptionAndPeriod() {
+    @DisplayName("Формирует ключ списания из ID подписки и периода")
+    void processSubscription_shouldSendStableKey_whenChargingSubscription() {
+        // given
         givenAttemptCreated();
         givenChargeSucceeds();
 
+        // when
         billingOrchestrator.processSubscription(subscription);
 
+        // then
         ArgumentCaptor<BillingChargeData> captor = ArgumentCaptor.forClass(BillingChargeData.class);
         verify(stripeService).chargeWithSavedCard(captor.capture());
         assertThat(captor.getValue().getIdempotencyKey()).isEqualTo(EXPECTED_IDEMPOTENCY_KEY);
     }
 
-    /**
-     * Успешное списание: попытка получает Stripe ID, платёж сохраняется,
-     * подписка не помечается неудачной.
-     */
     @Test
-    void shouldRecordPayment_whenChargeSucceeds() {
+    @DisplayName("Записывает платёж после успешного запроса в Stripe")
+    void processSubscription_shouldRecordPayment_whenChargeSucceeds() {
+        // given
         givenAttemptCreated();
         givenChargeSucceeds();
 
+        // when
         billingOrchestrator.processSubscription(subscription);
 
+        // then
         assertThat(attempt.getStripePaymentIntentId()).isEqualTo(STRIPE_PAYMENT_ID);
         verify(billingAttemptService).save(attempt);
         verify(paymentService).saveBillingPayment(paymentIntent, subscription);
         verify(subscriptionService, never()).markFailed(any(Subscription.class), any(BillingAttempt.class));
     }
 
-    /**
-     * Stripe отказал: попытка и подписка помечаются неудачными, платёж не сохраняется.
-     */
     @Test
-    void shouldMarkFailed_whenChargeRejectedByStripe() {
+    @DisplayName("Фиксирует неудачную попытку при ошибке Stripe")
+    void processSubscription_shouldMarkFailed_whenStripeRejectsCharge() {
+        // given
         givenAttemptCreated();
         when(stripeService.chargeWithSavedCard(any(BillingChargeData.class)))
                 .thenThrow(StripePaymentException.byCreationError("card_declined", new RuntimeException()));
 
+        // when
         billingOrchestrator.processSubscription(subscription);
 
+        // then
         verify(billingAttemptService).markFailed(eq(attempt), anyString());
         verify(subscriptionService).markFailed(subscription, attempt);
         verify(paymentService, never()).saveBillingPayment(any(PaymentIntent.class), any(Subscription.class));
     }
 
-    /**
-     * Деньги списаны, но запись в БД не удалась: подписка и попытка не помечаются
-     * неудачными, иначе следующий прогон спишет повторно. Исключение наружу не выходит,
-     * чтобы не прервать обработку остальных подписок.
-     */
     @Test
-    void shouldNotMarkFailed_whenRecordingFailsAfterCharge() {
+    @DisplayName("Сохраняет статус попытки при сбое записи после запроса в Stripe")
+    void processSubscription_shouldKeepAttemptOpen_whenRecordingFailsAfterCharge() {
+        // given
         givenAttemptCreated();
         givenChargeSucceeds();
         when(paymentService.saveBillingPayment(paymentIntent, subscription))
                 .thenThrow(new RuntimeException("db is down"));
 
+        // when / then
         assertThatNoException().isThrownBy(() -> billingOrchestrator.processSubscription(subscription));
 
         verify(subscriptionService, never()).markFailed(any(Subscription.class), any(BillingAttempt.class));
         verify(billingAttemptService, never()).markFailed(any(BillingAttempt.class), anyString());
     }
 
-    /**
-     * Номер попытки считается от счётчика ретраев подписки.
-     */
     @Test
-    void shouldNumberAttempt_fromSubscriptionRetryCount() {
+    @DisplayName("Рассчитывает номер попытки по счётчику повторов")
+    void processSubscription_shouldUseNextAttemptNumber_whenSubscriptionHasRetries() {
+        // given
         subscription.setRetryCount(2);
         when(billingAttemptService.findOrCreatePending(subscription, 3, BILLING_PERIOD)).thenReturn(attempt);
         givenChargeSucceeds();
 
+        // when
         billingOrchestrator.processSubscription(subscription);
 
+        // then
         verify(billingAttemptService).findOrCreatePending(subscription, 3, BILLING_PERIOD);
     }
 

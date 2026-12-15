@@ -33,7 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SubscriptionService — управление подписками и биллинг")
+@DisplayName("SubscriptionService - управление подписками и биллинг")
 class SubscriptionServiceTest {
 
     private static final int MAX_RETRY_COUNT = 3;
@@ -77,143 +77,140 @@ class SubscriptionServiceTest {
                 .create();
     }
 
-    // findById
-    /**
-     * Возвращает подписку по-существующему ID.
-     */
     @Test
-    void shouldReturnSubscription_whenIdExists() {
+    @DisplayName("Находит подписку по ID")
+    void findById_shouldReturnSubscription_whenIdExists() {
+        // given
         when(subscriptionRepository.findById(subscription.getId()))
                 .thenReturn(Optional.of(subscription));
 
+        // when
         Subscription result = subscriptionService.findById(subscription.getId());
 
+        // then
         assertThat(result).isEqualTo(subscription);
     }
 
-    /**
-     * Бросает NotFoundException если подписка с таким ID не найдена.
-     */
     @Test
-    void shouldThrowNotFound_whenSubscriptionIdNotExist() {
+    @DisplayName("Сообщает об отсутствии подписки по ID")
+    void findById_shouldThrowNotFound_whenIdIsUnknown() {
+        // given
         when(subscriptionRepository.findById(99L)).thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> subscriptionService.findById(99L))
                 .isInstanceOf(NotFoundException.class);
     }
 
-    //findByUserId
-    /**
-     * Возвращает активную подписку пользователя (не CANCELLED).
-     */
     @Test
-    void shouldReturnSubscription_whenUserHasActiveSubscription() {
+    @DisplayName("Возвращает текущую подписку пользователя")
+    void findByUserId_shouldReturnSubscription_whenUserHasOne() {
+        // given
         when(subscriptionRepository.findByUserIdAndSubscriptionStatusNot(user.getId(), SubscriptionStatus.CANCELLED))
                 .thenReturn(Optional.of(subscription));
 
+        // when
         Subscription result = subscriptionService.findByUserId(user.getId());
 
+        // then
         assertThat(result).isEqualTo(subscription);
     }
 
-    /**
-     * Бросает NotFoundException если у пользователя нет активной подписки.
-     */
     @Test
-    void shouldThrowNotFound_whenUserHasNoActiveSubscription() {
+    @DisplayName("Сообщает об отсутствии текущей подписки")
+    void findByUserId_shouldThrowNotFound_whenUserHasNoCurrentSubscription() {
+        // given
         when(subscriptionRepository.findByUserIdAndSubscriptionStatusNot(user.getId(), SubscriptionStatus.CANCELLED))
                 .thenReturn(Optional.empty());
 
+        // when / then
         assertThatThrownBy(() -> subscriptionService.findByUserId(user.getId()))
                 .isInstanceOf(NotFoundException.class);
     }
 
-    // findDueSubscriptions
-    /**
-     * Возвращает список подписок у которых подошла дата биллинга.
-     */
     @Test
-    void shouldReturnDueSubscriptions() {
+    @DisplayName("Возвращает подписки к списанию")
+    void findDueSubscriptions_shouldReturnSubscriptions_whenBillingIsDue() {
+        // given
         List<Subscription> due = List.of(subscription);
         when(subscriptionRepository.findDueSubscriptions(any(), any())).thenReturn(due);
 
+        // when
         List<Subscription> result = subscriptionService.findDueSubscriptions();
 
+        // then
         assertThat(result).hasSize(1).isEqualTo(due);
     }
 
-    // hasSubscriptionByCard
-    /**
-     * Проверяет наличие ссылки на карту независимо от статуса подписки.
-     */
     @Test
-    void shouldReturnTrue_whenCardHasSubscription() {
+    @DisplayName("Находит подписку, связанную с картой")
+    void hasSubscriptionByCard_shouldReturnTrue_whenCardIsLinked() {
+        // given
         when(subscriptionRepository.existsBySavedCardId(savedCard.getId()))
                 .thenReturn(true);
 
+        // when
         boolean result = subscriptionService.hasSubscriptionByCard(savedCard.getId());
 
+        // then
         assertThat(result).isTrue();
     }
 
-    // isActiveOrPastDue — непокрытая ветка PAST_DUE
-    /**
-     * Нельзя создать подписку если предыдущая в статусе PAST_DUE.
-     */
     @Test
-    void shouldThrowAlreadyExists_whenPastDueSubscriptionExists() {
+    @DisplayName("Запрещает новую подписку при наличии просроченной")
+    void create_shouldRejectCreation_whenPastDueSubscriptionExists() {
+        // given
         subscription.setSubscriptionStatus(SubscriptionStatus.PAST_DUE);
         when(subscriptionRepository.findByUserId(user.getId())).thenReturn(Optional.of(subscription));
 
+        // when / then
         assertThatThrownBy(() -> subscriptionService.create(user, savedCard, SubscriptionType.BASIC))
                 .isInstanceOf(AlreadyExistsException.class);
     }
 
-    // markFailed
-    /**
-     * Ключевой тест биллинга: если номер попытки не достиг максимума —
-     * подписка переходит в PAST_DUE, ретрай назначается от периода попытки.
-     */
     @Test
-    void shouldMarkPastDue_whenRetryCountBelowMax() {
+    @DisplayName("Назначает повторное списание, пока есть попытки")
+    void markFailed_shouldScheduleRetry_whenRetryLimitIsNotReached() {
+        // given
         BillingAttempt attempt = billingAttempt(1);
 
+        // when
         subscriptionService.markFailed(subscription, attempt);
 
+        // then
         assertThat(subscription.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.PAST_DUE);
         assertThat(subscription.getRetryCount()).isEqualTo(1);
         assertThat(subscription.getNextBillingDate()).isEqualTo(BILLING_PERIOD.plusDays(RETRY_INTERVAL));
         verify(subscriptionRepository).save(subscription);
     }
 
-    /**
-     * Если исчерпаны все попытки (номер попытки достиг maxRetryCount) —
-     * подписка переходит в SUSPENDED и больше не будет попыток списания.
-     */
     @Test
-    void shouldSuspend_whenRetryCountReachesMax() {
+    @DisplayName("Приостанавливает подписку после исчерпания попыток")
+    void markFailed_shouldSuspendSubscription_whenRetryLimitIsReached() {
+        // given
         BillingAttempt attempt = billingAttempt(MAX_RETRY_COUNT);
 
+        // when
         subscriptionService.markFailed(subscription, attempt);
 
+        // then
         assertThat(subscription.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.SUSPENDED);
         assertThat(subscription.getRetryCount()).isEqualTo(MAX_RETRY_COUNT);
         verify(subscriptionRepository).save(subscription);
     }
 
-    // markSucceeded
-    /**
-     * После успешного списания подписка возвращается в ACTIVE,
-     * retryCount сбрасывается, период считается от якоря попытки.
-     */
     @Test
-    void shouldMarkActive_andResetRetryCount_whenPaymentSucceeded() {
+    @DisplayName("Активирует подписку и сбрасывает счётчик попыток")
+    void markSucceeded_shouldActivateAndResetRetries_whenChargeSucceeds() {
+        // given
         Payment payment = Instancio.create(Payment.class);
         BillingAttempt attempt = billingAttempt(1);
         subscription.setRetryCount(2);
 
+        // when
         subscriptionService.markSucceeded(subscription, payment, attempt);
 
+        // then
         assertThat(subscription.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(subscription.getRetryCount()).isEqualTo(0);
         assertThat(subscription.getLastPayment()).isEqualTo(payment);
@@ -222,76 +219,73 @@ class SubscriptionServiceTest {
         verify(subscriptionRepository).save(subscription);
     }
 
-    /**
-     * Повторное продление по той же попытке не сдвигает дату ещё на период.
-     */
     @Test
-    void shouldKeepSameBillingDate_whenRenewedTwice() {
+    @DisplayName("Сохраняет дату следующего списания при повторной обработке периода")
+    void markSucceeded_shouldKeepBillingDate_whenSamePeriodIsProcessedTwice() {
+        // given
         Payment payment = Instancio.create(Payment.class);
         BillingAttempt attempt = billingAttempt(1);
 
+        // when
         subscriptionService.markSucceeded(subscription, payment, attempt);
         LocalDateTime afterFirstRenewal = subscription.getNextBillingDate();
         subscriptionService.markSucceeded(subscription, payment, attempt);
 
+        // then
         assertThat(subscription.getNextBillingDate()).isEqualTo(afterFirstRenewal);
     }
 
-    // cancel
-    /**
-     * Отмена подписки устанавливает статус CANCELLED и сохраняет изменения.
-     */
     @Test
-    void shouldCancelSubscription() {
+    @DisplayName("Переводит подписку в статус CANCELLED")
+    void cancel_shouldCancelSubscription_whenRequested() {
+        // when
         subscriptionService.cancel(subscription);
 
+        // then
         assertThat(subscription.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.CANCELLED);
         verify(subscriptionRepository).save(subscription);
     }
 
-    // create
-
-    /**
-     * Проверяет создание новой подписки когда у пользователя её ещё нет.
-     * Новая подписка стартует в статусе PAST_DUE — первое списание произойдёт при ближайшем биллинге.
-     */
     @Test
-    void shouldCreateNewSubscription_whenUserHasNoExisting() {
+    @DisplayName("Создаёт первую подписку пользователя")
+    void create_shouldCreateSubscription_whenUserHasNone() {
+        // given
         when(subscriptionRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
         when(subscriptionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
+        // when
         Subscription result = subscriptionService.create(user, savedCard, SubscriptionType.BASIC);
 
+        // then
         assertThat(result.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.PAST_DUE);
         assertThat(result.getAmount()).isEqualTo(billingProperties.getBasicAmount());
         verify(subscriptionRepository).save(any());
     }
 
-    /**
-     * Нельзя создать вторую подписку если первая ещё активна.
-     * Защита от дублирования подписок.
-     */
     @Test
-    void shouldThrowAlreadyExists_whenActiveSubscriptionExists() {
+    @DisplayName("Запрещает вторую активную подписку")
+    void create_shouldRejectCreation_whenActiveSubscriptionExists() {
+        // given
         subscription.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
         when(subscriptionRepository.findByUserId(user.getId())).thenReturn(Optional.of(subscription));
 
+        // when / then
         assertThatThrownBy(() -> subscriptionService.create(user, savedCard, SubscriptionType.BASIC))
                 .isInstanceOf(AlreadyExistsException.class);
     }
 
-    /**
-     * Если подписка была отменена — можно создать новую (реактивация).
-     * Статус сбрасывается в PAST_DUE, карта и тип обновляются.
-     */
     @Test
-    void shouldReactivateSubscription_whenPreviousWasCancelled() {
+    @DisplayName("Возобновляет отменённую подписку с выбранным тарифом")
+    void create_shouldReactivateSubscription_whenPreviousWasCancelled() {
+        // given
         subscription.setSubscriptionStatus(SubscriptionStatus.CANCELLED);
         when(subscriptionRepository.findByUserId(user.getId())).thenReturn(Optional.of(subscription));
         when(subscriptionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
+        // when
         Subscription result = subscriptionService.create(user, savedCard, SubscriptionType.PREMIUM);
 
+        // then
         assertThat(result.getSubscriptionStatus()).isEqualTo(SubscriptionStatus.PAST_DUE);
         assertThat(result.getSavedCard()).isEqualTo(savedCard);
         assertThat(result.getSubscriptionType()).isEqualTo(SubscriptionType.PREMIUM);
