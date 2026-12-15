@@ -1,13 +1,14 @@
 [![CI](https://github.com/Vldr22/payment-service/actions/workflows/ci.yml/badge.svg)](https://github.com/Vldr22/payment-service/actions/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-21-orange)
-![Maven](https://img.shields.io/badge/Maven-3.9-blue)
+![Maven](https://img.shields.io/badge/Maven-3.9.12-blue)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-003153)
 ![Redis](https://img.shields.io/badge/Redis-7-7B001C)
-![Stripe](https://img.shields.io/badge/Stripe-API-635BFF)
-![Swagger](https://img.shields.io/badge/Swagger-OpenAPI%203.0-85EA2D)
-![Testcontainers](https://img.shields.io/badge/Testcontainers-WireMock-purple)
-![JaCoCo](https://img.shields.io/badge/Coverage-JaCoCo-yellow)
+![Stripe Java SDK](https://img.shields.io/badge/Stripe%20Java%20SDK-33.4.2-635BFF)
+![OpenAPI](https://img.shields.io/badge/OpenAPI-3.1.0-85EA2D)
+![Testcontainers](https://img.shields.io/badge/Testcontainers-1.21.4-purple)
+![WireMock](https://img.shields.io/badge/WireMock-3.13.2-purple)
+![JaCoCo](https://img.shields.io/badge/JaCoCo-0.8.15-yellow)
 
 # Payment Service
 
@@ -16,45 +17,19 @@
 
 ## Ключевые особенности
 
-**Аутентификация**
-- Клиенты входят по SMS-коду, сотрудники по email и паролю
-- JWT в HttpOnly cookie с `SameSite=Strict`, отзыв через blacklist в Redis
-- Роли `ROLE_USER`, `ROLE_EMPLOYEE`, `ROLE_ADMIN`; администратор заводится миграцией
-
-**Платежи**
-- Приём через Stripe PaymentIntent API, подтверждение новой или сохранённой картой
-- Номера карт не хранятся: токенизация через Stripe Customer и PaymentMethod
-
-**Возвраты**
-- Клиент создаёт заявку, сотрудник поддержки одобряет или отклоняет
-- Возврат уходит в Stripe только после одобрения, финальный статус приходит webhook'ом
-
-**Подписки и биллинг**
-- Списание по расписанию через Spring Scheduler, без участия клиента
-- Идемпотентный ключ из подписки и периода: сбой между списанием и записью не приводит
-  к повторному списанию
-- Статусная машина: `PAST_DUE` -> `PROCESSING` -> `ACTIVE` / `SUSPENDED` / `CANCELLED`,
-  с ретраями и приостановкой после исчерпания
-
-**Webhook**
-- Финальный статус платежа приходит от Stripe асинхронно: webhook закрывает попытку
-  списания и продлевает подписку
-- Эндпоинт открыт для всех, аутентификация идёт подписью запроса
-- Событие сохраняется по `event_id`, повторная доставка обработку не запускает
+- Разовые платежи новой или сохранённой картой и подписки с автоматическими списаниями.
+- Полный возврат по заявке клиента после одобрения сотрудником поддержки.
+- Вход клиентов по SMS-коду, сотрудников по email и паролю. JWT передаётся в HttpOnly cookie.
 
 ## Архитектура
 
-- Слои: контроллер, фасад, сервис, репозиторий
-- Обработчики webhook собираются в реестр по типу события (Strategy), новый тип добавляется
-  отдельной реализацией
-- Биллинг: планировщик передаёт подписку оркестратору, попытка списания уникальна
-  в пределах периода на уровне ограничения БД
-- Схема базы ведётся миграциями Flyway
-- Единый формат ответа `CommonResponse` с `ProblemDetail`, ошибки собираются
-  в `GlobalExceptionHandler`, security-ошибки отдельно в `SecurityExceptionHandler`
-- Валидация входящих DTO аннотациями, настройки через `@ConfigurationProperties`
+- Stripe хранит платёжные данные карты. Сервис хранит идентификатор платёжного метода и данные для отображения.
+- Ключи идемпотентности Stripe защищают повторы запросов на списание и возврат. PostgreSQL блокирует дубли заявок на полный возврат.
+- Сервис проверяет подписи вебхуков Stripe, обновляет статусы операций и пропускает уже обработанные события.
 
 ## API
+
+Полная [спецификация OpenAPI в YAML](docs/api-docs.yaml).
 
 **Аутентификация и пароли**
 
@@ -111,7 +86,7 @@
 ./mvnw verify
 ```
 
-Объединённый отчёт JaCoCo собирается в `target/site/jacoco-merged/`.
+[Объединённый отчёт JaCoCo](https://vldr22.github.io/payment-service/) на GitHub Pages.
 
 ## Быстрый старт
 
@@ -119,18 +94,18 @@
 git clone https://github.com/Vldr22/payment-service.git
 cd payment-service
 cp .env.example .env
-docker compose -f docker-compose.dev.yml up --build
 ```
 
-Ключи Stripe берутся из тестового режима. Администратор создаётся миграцией из переменных
-`ADMIN_*`, пароль остаётся в `.env` и в репозиторий не попадает.
-
-**Swagger UI:** http://localhost:8080/swagger-ui/index.html
-
-Для webhook нужен локальный слушатель, его секрет идёт в `STRIPE_WEBHOOK_SECRET`:
+Заполни `.env` тестовыми ключами Stripe, настройками приложения и данными администратора (`ADMIN_*`). Затем запусти Stripe CLI.
 
 ```bash
 stripe listen --all-snapshot --forward-to localhost:8080/api/v1/webhooks/stripe
+```
+
+Скопируй выданный секрет в `STRIPE_WEBHOOK_SECRET` в `.env` и запусти контейнеры в другом терминале.
+
+```bash
+docker compose -f docker-compose.dev.yml up --build
 ```
 
 ## Roadmap
@@ -139,5 +114,4 @@ stripe listen --all-snapshot --forward-to localhost:8080/api/v1/webhooks/stripe
 - [x] Docker Compose
 - [ ] Расширенное управление для администратора: фильтрация платежей, подписок, пользователей
 - [ ] Email уведомления о статусе платежей и подписок
-- [ ] Prometheus + Grafana мониторинг метрик платежей
 - [ ] Полнотекстовый поиск и аналитика по платежам

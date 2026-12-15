@@ -1,0 +1,2477 @@
+openapi: 3.1.0
+info:
+  title: Payment Service API
+  description: |
+    Сервис для приёма и управления платежами через Stripe.
+
+    ---
+
+    **Аутентификация**
+
+    * Клиенты входят по SMS-коду.
+    * Сотрудники и администраторы входят по email и паролю.
+    * После входа сервер устанавливает HttpOnly cookie `auth_token` с JWT.
+    * Для проверки защищённых операций в Swagger UI сначала выполни вход через раздел Auth. Браузер отправит cookie в последующих запросах к тому же серверу.
+
+    ---
+
+    **Уровни доступа**
+    * `ROLE_USER` - клиент, работает со своими картами, платежами и подписками
+    * `ROLE_EMPLOYEE` - сотрудник поддержки, обрабатывает заявки на возврат и может сменить свой пароль
+    * `ROLE_ADMIN` - администратор, управляет сотрудниками и может сменить свой пароль
+
+    ---
+    **Формат ответов**
+
+    Все ошибки возвращаются в едином формате `CommonResponse` с полем `problemDetail`.
+    Успешный ответ:
+    ```json
+    {
+      "data": {},
+      "status": "SUCCESS",
+      "timestamp": "2026-03-04T23:32:00.659547114"
+    }
+    ```
+    Ответ с ошибкой:
+    ```json
+    {
+      "status": "ERROR",
+      "problemDetail": {
+        "type": "about:blank",
+        "title": "Unauthorized",
+        "status": 401,
+        "detail": "Invalid email or password"
+      },
+      "timestamp": "2026-03-04T23:32:00.659547114"
+    }
+    ```
+    ---
+    **Ошибки**
+    * `400` - некорректный запрос или нарушение бизнес-правила. При ошибках валидации полей список ошибок находится в `problemDetail.errors`
+    * `401` - вход отклонён либо JWT отсутствует, недействителен, истёк или отозван
+    * `403` - недостаточно прав
+    * `404` - ресурс не найден
+    * `409` - конфликт данных (дубликат телефона, активная подписка и т.д.)
+    * `502` - ошибка на стороне Stripe
+    * `500` - внутренняя ошибка сервера
+  contact:
+    name: Vladimir — GitHub
+    url: https://github.com/Vldr22/PaymentService
+  version: 1.0.0
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+security:
+- cookieAuth: []
+tags:
+- name: Auth
+  description: "Регистрация и SMS верификация клиентов, вход сотрудников, выход"
+- name: Payments
+  description: "Создание, подтверждение и возврат Stripe платежей"
+- name: Cards
+  description: Управление сохранёнными платёжными методами
+- name: Subscriptions
+  description: "Создание и управление подписками, история списаний"
+- name: Staff
+  description: Управление аккаунтом сотрудников (смена пароля)
+- name: Support
+  description: Обработка заявок на возврат средств
+- name: Admin
+  description: Регистрация и управление сотрудниками — только для администратора
+- name: Webhook
+  description: Обработка входящих событий от Stripe
+paths:
+  /api/v1/webhooks/stripe:
+    post:
+      tags:
+      - Webhook
+      summary: Обработка Stripe webhook
+      description: |
+        Принимает события от Stripe и обрабатывает их через цепочку handlers.
+        Подпись запроса верифицируется через заголовок `Stripe-Signature`.
+
+        Обрабатываемые события:
+        * `payment_intent.succeeded` — подтверждает успешный платёж или списание по подписке
+        * `payment_intent.payment_failed` — фиксирует неудачную попытку
+        * `payment_intent.processing` — обновляет статус платежа на `PROCESSING`
+        * `payment_intent.canceled` — обновляет статус платежа на `CANCELED`
+        * `charge.refunded` — подтверждает успешный возврат средств
+        * `refund.failed` — фиксирует неудачный возврат
+
+        Неизвестные типы событий игнорируются.
+        Формат payload: [Stripe Events API](https://docs.stripe.com/api/events)
+      operationId: stripe
+      parameters:
+      - name: Stripe-Signature
+        in: header
+        description: Stripe webhook signature
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: string
+        required: true
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Некорректная подпись или не удалось прочитать данные события
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: Событие обработано или пропущено при повторной доставке либо
+            неподдерживаемом типе
+      security: []
+  /api/v1/support/refunds/{refundId}/reject:
+    post:
+      tags:
+      - Support
+      summary: Отклонить возврат
+      description: Отклоняет заявку на возврат. Средства клиенту не возвращаются.
+        Требует роль `ROLE_EMPLOYEE`.
+      operationId: rejectRefund
+      parameters:
+      - name: refundId
+        in: path
+        description: ID заявки на возврат
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 7
+      responses:
+        "404":
+          description: Заявка не найдена
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Запрос уже обработан
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseRefundDetailResponse"
+  /api/v1/support/refunds/{refundId}/approve:
+    post:
+      tags:
+      - Support
+      summary: Одобрить возврат
+      description: Одобряет заявку и инициирует фактический возврат средств через
+        Stripe. Требует роль `ROLE_EMPLOYEE`.
+      operationId: approveRefund
+      parameters:
+      - name: refundId
+        in: path
+        description: ID заявки на возврат
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 7
+      responses:
+        "404":
+          description: Заявка не найдена
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Запрос уже обработан
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Ошибка на стороне Stripe
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseRefundDetailResponse"
+  /api/v1/subscriptions:
+    get:
+      tags:
+      - Subscriptions
+      summary: Получение подписки
+      description: "Возвращает текущую подписку клиента, если она не отменена."
+      operationId: getSubscription
+      responses:
+        "404":
+          description: Текущая подписка не найдена
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseSubscriptionResponse"
+    post:
+      tags:
+      - Subscriptions
+      summary: Создание подписки
+      description: Создаёт подписку для текущего клиента. Первое списание происходит
+        автоматически через billing scheduler.
+      operationId: createSubscription
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSubscriptionRequest"
+        required: true
+      responses:
+        "404":
+          description: Карта не найдена
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Активная подписка уже существует
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "201":
+          description: Подписка создана
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseSubscriptionResponse"
+  /api/v1/payments:
+    post:
+      tags:
+      - Payments
+      summary: Создание платежа
+      description: Создаёт Stripe PaymentIntent. Возвращает `clientSecret` для подтверждения
+        на стороне клиента.
+      operationId: createPayment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentRequest"
+        required: true
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Ошибка на стороне Stripe
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponsePaymentResponse"
+  /api/v1/payments/{paymentIntentId}/refund:
+    post:
+      tags:
+      - Payments
+      summary: Запрос на возврат
+      description: Создаёт заявку на возврат средств. Переходит в статус `PENDING`
+        — требует подтверждения сотрудником поддержки.
+      operationId: requestRefund
+      parameters:
+      - name: paymentIntentId
+        in: path
+        description: Stripe PaymentIntent ID
+        required: true
+        schema:
+          type: string
+        example: pi_3T4hhvtestyBFap60Hso8KXt
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundRequest"
+        required: true
+      responses:
+        "404":
+          description: Платёж не найден
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Возврат по этому платежу уже существует
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseRefundResponse"
+  /api/v1/payments/{paymentIntentId}/confirm:
+    post:
+      tags:
+      - Payments
+      summary: Подтверждение платежа новой картой
+      description: Подтверждает PaymentIntent через `paymentMethodId` полученный от
+        Stripe.js на фронтенде.
+      operationId: confirmPayment
+      parameters:
+      - name: paymentIntentId
+        in: path
+        description: Stripe PaymentIntent ID
+        required: true
+        schema:
+          type: string
+        example: pi_3T4hhvtestyBFap60Hso8KXt
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmPaymentRequest"
+        required: true
+      responses:
+        "404":
+          description: Платёж не найден
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Ошибка на стороне Stripe
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponsePaymentResponse"
+  /api/v1/payments/{paymentIntentId}/confirm/saved-card:
+    post:
+      tags:
+      - Payments
+      summary: Подтверждение платежа сохранённой картой
+      description: Подтверждает PaymentIntent используя ранее сохранённую карту клиента.
+      operationId: confirmPaymentWithSavedCard
+      parameters:
+      - name: paymentIntentId
+        in: path
+        description: Stripe PaymentIntent ID
+        required: true
+        schema:
+          type: string
+        example: pi_3T4hhvtestyBFap60Hso8KXt
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmWithSavedCardRequest"
+        required: true
+      responses:
+        "404":
+          description: Платёж или карта не найдены
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Ошибка на стороне Stripe
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponsePaymentResponse"
+  /api/v1/cards:
+    get:
+      tags:
+      - Cards
+      summary: Список сохранённых карт
+      description: Возвращает все привязанные карты текущего клиента.
+      operationId: getUserCards
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseListSavedCardResponse"
+    post:
+      tags:
+      - Cards
+      summary: Добавление карты
+      description: Привязывает Stripe PaymentMethod к аккаунту клиента. Сырые данные
+        карты на сервер не передаются — только токен от Stripe.js.
+      operationId: addCard
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCardRequest"
+        required: true
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Карта уже привязана к аккаунту
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Ошибка на стороне Stripe
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseSavedCardResponse"
+  /api/v1/auth/staff/login:
+    post:
+      tags:
+      - Auth
+      summary: Вход сотрудника
+      description: Аутентификация по email и паролю. Возвращает JWT токен и устанавливает
+        его в cookie.
+      operationId: loginByEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportLoginRequest"
+        required: true
+      responses:
+        "404":
+          description: Сотрудник не найден
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Неверный логин или пароль
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseTokenResponse"
+      security: []
+  /api/v1/auth/sms/verify-client:
+    post:
+      tags:
+      - Auth
+      summary: Верификация SMS кода
+      description: Верифицирует код. При успехе возвращает JWT токен и устанавливает
+        его в cookie.
+      operationId: verifySmsCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientLoginRequest"
+        required: true
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Неверный или истёкший SMS код
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseTokenResponse"
+      security: []
+  /api/v1/auth/sms/send:
+    post:
+      tags:
+      - Auth
+      summary: Отправка SMS кода
+      description: Отправляет одноразовый код подтверждения на указанный номер телефона.
+      operationId: sendSmsCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmsCodeRequest"
+        required: true
+      responses:
+        "404":
+          description: Клиент с таким номером не найден
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseString"
+      security: []
+  /api/v1/auth/register-client:
+    post:
+      tags:
+      - Auth
+      summary: Регистрация клиента
+      description: Создаёт новый аккаунт клиента. Токен не возвращается — после регистрации
+        необходима SMS верификация.
+      operationId: registerClient
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientRegistrationRequest"
+        required: true
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Номер телефона уже зарегистрирован
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "201":
+          description: Клиент успешно зарегистрирован
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseClientResponse"
+      security: []
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: Выход
+      description: Инвалидирует JWT токен — добавляет в blacklist в Redis. Очищает
+        cookie.
+      operationId: logout
+      parameters:
+      - name: auth_token
+        in: cookie
+        required: true
+        schema:
+          type: string
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseString"
+  /api/v1/admin/register-employee:
+    post:
+      tags:
+      - Admin
+      summary: Регистрация сотрудника (ROLE_EMPLOYEE)
+      description: Создаёт аккаунт нового сотрудника или сотрудника поддержки. Требует
+        роль `ROLE_ADMIN`.
+      operationId: createEmployee
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeRegistrationRequest"
+        required: true
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Email уже зарегистрирован
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseEmployeeResponse"
+  /api/v1/subscriptions/cancel:
+    patch:
+      tags:
+      - Subscriptions
+      summary: Отмена подписки
+      description: Отменяет текущую подписку клиента.
+      operationId: cancelSubscription
+      responses:
+        "404":
+          description: Текущая подписка не найдена
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseSubscriptionResponse"
+  /api/v1/staff/password:
+    patch:
+      tags:
+      - Staff
+      summary: Смена пароля
+      description: Меняет пароль текущего сотрудника. Требует роль `ROLE_EMPLOYEE`
+        или `ROLE_ADMIN`.
+      operationId: changePassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+        required: true
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseString"
+  /api/v1/cards/{cardId}/default:
+    patch:
+      tags:
+      - Cards
+      summary: Установка карты по умолчанию
+      description: Помечает карту как основную для автоматических списаний по подписке.
+      operationId: setDefaultCard
+      parameters:
+      - name: cardId
+        in: path
+        description: ID сохранённой карты
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 42
+      responses:
+        "404":
+          description: Карта не найдена
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseSavedCardResponse"
+  /api/v1/auth/staff/set-password:
+    patch:
+      tags:
+      - Auth
+      summary: Установка начального пароля
+      description: "Первичная установка пароля для нового сотрудника, зарегистриро\
+        ванного администратором."
+      operationId: setInitialPassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetInitialPasswordRequest"
+        required: true
+      responses:
+        "404":
+          description: Сотрудник не найден
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Неверный логин или пароль
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseString"
+      security: []
+  /api/v1/support/refunds/pending:
+    get:
+      tags:
+      - Support
+      summary: Список заявок на возврат
+      description: Возвращает все заявки на возврат со статусом `PENDING`. Требует
+        роль `ROLE_EMPLOYEE`.
+      operationId: getPendingRefunds
+      responses:
+        "404":
+          description: Not Found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseListRefundDetailResponse"
+  /api/v1/subscriptions/billing-history:
+    get:
+      tags:
+      - Subscriptions
+      summary: История списаний
+      description: Возвращает все попытки списания по текущей подписке.
+      operationId: getBillingHistory
+      responses:
+        "404":
+          description: Текущая подписка не найдена
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseListBillingAttemptResponse"
+  /api/v1/payments/{paymentId}:
+    get:
+      tags:
+      - Payments
+      summary: Получение статуса платежа
+      description: Возвращает текущий статус платежа из Stripe. Клиент может просматривать
+        только свои платежи.
+      operationId: getPayment
+      parameters:
+      - name: paymentId
+        in: path
+        description: Stripe PaymentIntent ID
+        required: true
+        schema:
+          type: string
+        example: pi_3OqXkLGswygInput00001
+      responses:
+        "404":
+          description: Платёж не найден
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Conflict
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Платёж принадлежит другому пользователю
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Bad Gateway
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponsePaymentResponse"
+  /api/v1/cards/{cardId}:
+    delete:
+      tags:
+      - Cards
+      summary: Удаление карты
+      description: "Отвязывает карту в Stripe и удаляет её из списка сохранённых к\
+        арт. Нельзя удалить карту, привязанную к подписке."
+      operationId: removeCard
+      parameters:
+      - name: cardId
+        in: path
+        description: ID сохранённой карты
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 42
+      responses:
+        "404":
+          description: Карта не найдена
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "409":
+          description: Карта привязана к подписке
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "400":
+          description: Bad Request
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "401":
+          description: Unauthorized
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "403":
+          description: Forbidden
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "502":
+          description: Ошибка на стороне Stripe
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "500":
+          description: Internal Server Error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseVoid"
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CommonResponseString"
+components:
+  schemas:
+    CommonResponseVoid:
+      type: object
+      properties:
+        data: {}
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type:
+          - string
+          - "null"
+        status:
+          type: integer
+          format: int32
+        detail:
+          type:
+          - string
+          - "null"
+        instance:
+          type:
+          - string
+          - "null"
+          format: uri
+        properties:
+          type:
+          - object
+          - "null"
+          additionalProperties: {}
+    CommonResponseRefundDetailResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/RefundDetailResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    RefundDetailResponse:
+      type: object
+      properties:
+        refundId:
+          type: integer
+          format: int64
+          description: ID заявки на возврат
+          example: 7
+        stripeRefundId:
+          type: string
+          description: Stripe Refund ID
+          example: re_3T4hhvtestyBFap60Hso8KXt
+        paymentIntentId:
+          type: string
+          description: Stripe PaymentIntent ID
+          example: pi_3T4hhvtestyBFap60Hso8KXt
+        amount:
+          type: number
+          description: Сумма возврата
+          example: 9.99
+        currency:
+          type: string
+          description: Валюта
+          enum:
+          - RUB
+          - USD
+          - EUR
+          example: USD
+        reason:
+          type: string
+          description: "Причина возврата: DUPLICATE — дублирующий платёж, FRAUDULENT\
+            \ — мошенничество, REQUESTED_BY_CUSTOMER — запрос клиента"
+          enum:
+          - DUPLICATE
+          - FRAUDULENT
+          - REQUESTED_BY_CUSTOMER
+          example: DUPLICATE
+        status:
+          type: string
+          description: Статус заявки
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - SUCCEEDED
+          - FAILED
+          example: PENDING
+        clientName:
+          type: string
+          description: Имя клиента
+          example: Иван Иванов
+        clientPhone:
+          type: string
+          description: Телефон клиента
+          example: "+79001234567"
+        createdAt:
+          type: string
+          format: date-time
+          description: Дата создания заявки
+          example: 2026-03-05T03:10:02.606315
+        reviewedAt:
+          type: string
+          format: date-time
+          description: Дата рассмотрения заявки
+          example: 2026-03-05T03:10:02.606315
+    CreateSubscriptionRequest:
+      type: object
+      properties:
+        subscriptionType:
+          type: string
+          description: Тип подписки
+          enum:
+          - BASIC
+          - PREMIUM
+          example: BASIC
+        savedCardId:
+          type: integer
+          format: int64
+          description: ID сохранённой карты для списания
+          example: 42
+      required:
+      - savedCardId
+      - subscriptionType
+    CommonResponseSubscriptionResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/SubscriptionResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    SubscriptionResponse:
+      type: object
+      properties:
+        subscriptionType:
+          type: string
+          description: Тип подписки
+          enum:
+          - BASIC
+          - PREMIUM
+          example: BASIC
+        subscriptionStatus:
+          type: string
+          description: Статус подписки
+          enum:
+          - ACTIVE
+          - PAST_DUE
+          - PROCESSING
+          - SUSPENDED
+          - CANCELLED
+          example: ACTIVE
+        amount:
+          type: number
+          description: Сумма списания
+          example: 9.99
+        currency:
+          type: string
+          description: Валюта
+          enum:
+          - RUB
+          - USD
+          - EUR
+          example: USD
+        nextBillingDate:
+          type: string
+          format: date-time
+          description: Дата следующего списания
+          example: 2026-03-05T03:10:02.606315
+        endDate:
+          type: string
+          format: date-time
+          description: Дата окончания подписки
+          example: 2026-03-05T03:10:02.606315
+    CreatePaymentRequest:
+      type: object
+      properties:
+        amount:
+          type: number
+          description: Сумма платежа
+          example: 1500.0
+          minimum: 0.01
+        currency:
+          type: string
+          description: Валюта платежа
+          enum:
+          - RUB
+          - USD
+          - EUR
+          example: USD
+        returnUrl:
+          type: string
+          description: URL для редиректа после подтверждения
+          example: https://example.com/return
+          minLength: 1
+        description:
+          type: string
+          description: Описание платежа
+          example: Оплата заказа №12345
+      required:
+      - amount
+      - currency
+      - returnUrl
+    CommonResponsePaymentResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/PaymentResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    PaymentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Stripe PaymentIntent ID
+          example: pi_3T4hhvtestyBFap60Hso8KXt
+        status:
+          type: string
+          description: Статус платежа из Stripe
+          enum:
+          - requires_payment_method
+          - requires_confirmation
+          - requires_action
+          - processing
+          - succeeded
+          - canceled
+          example: succeeded
+        amount:
+          type: integer
+          format: int64
+          description: Сумма платежа в минимальных единицах валюты
+          example: 1500
+        currency:
+          type: string
+          description: Валюта
+          example: USD
+        clientSecret:
+          type: string
+          description: Client secret для подтверждения на фронтенде
+          example: pi_3OqX...secret...
+        description:
+          type: string
+          description: Описание платежа
+          example: Оплата заказа №12345
+    RefundRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: "Причина возврата: DUPLICATE — дублирующий платёж, FRAUDULENT\
+            \ — мошенничество, REQUESTED_BY_CUSTOMER — запрос клиента"
+          enum:
+          - DUPLICATE
+          - FRAUDULENT
+          - REQUESTED_BY_CUSTOMER
+          example: DUPLICATE
+      required:
+      - reason
+    CommonResponseRefundResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/RefundResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    RefundResponse:
+      type: object
+      properties:
+        paymentIntentId:
+          type: string
+          description: Stripe PaymentIntent ID
+          example: pi_3T4hhvtestyBFap60Hso8KXt
+        amount:
+          type: number
+          description: Сумма возврата
+          example: 9.99
+        currency:
+          type: string
+          description: Валюта
+          enum:
+          - RUB
+          - USD
+          - EUR
+          example: USD
+        reason:
+          type: string
+          description: "Причина возврата: DUPLICATE — дублирующий платёж, FRAUDULENT\
+            \ — мошенничество, REQUESTED_BY_CUSTOMER — запрос клиента"
+          enum:
+          - DUPLICATE
+          - FRAUDULENT
+          - REQUESTED_BY_CUSTOMER
+          example: DUPLICATE
+        status:
+          type: string
+          description: Статус заявки
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+          - SUCCEEDED
+          - FAILED
+          example: PENDING
+    ConfirmPaymentRequest:
+      type: object
+      properties:
+        paymentMethod:
+          type: string
+          description: "Идентификатор PaymentMethod, полученный от Stripe.js"
+          example: pm_1ExampleCard
+          minLength: 1
+        returnUrl:
+          type: string
+          description: URL для редиректа после подтверждения
+          example: https://example.com/return
+          minLength: 1
+      required:
+      - paymentMethod
+      - returnUrl
+    ConfirmWithSavedCardRequest:
+      type: object
+      properties:
+        savedCardId:
+          type: integer
+          format: int64
+          description: ID сохранённой карты
+          example: 42
+        returnUrl:
+          type: string
+          description: URL для редиректа после подтверждения
+          example: https://example.com/return
+          minLength: 1
+      required:
+      - returnUrl
+      - savedCardId
+    AddCardRequest:
+      type: object
+      properties:
+        paymentMethodId:
+          type: string
+          description: "Идентификатор PaymentMethod, полученный от Stripe.js"
+          example: pm_1ExampleCard
+          minLength: 1
+      required:
+      - paymentMethodId
+    CommonResponseSavedCardResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/SavedCardResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    SavedCardResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: ID карты
+          example: 42
+        last4:
+          type: string
+          description: Последние 4 цифры номера карты
+          example: "4242"
+        brand:
+          type: string
+          description: Платёжная система
+          example: visa
+        expMonth:
+          type: integer
+          format: int32
+          description: Месяц истечения срока
+          example: 12
+        expYear:
+          type: integer
+          format: int32
+          description: Год истечения срока
+          example: 2027
+        defaultCard:
+          type: boolean
+          description: Является ли карта основной для списаний
+          example: true
+    SupportLoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          description: Email сотрудника
+          example: ivanov@gmail.com
+          minLength: 1
+        password:
+          type: string
+          description: Пароль
+          example: NewPass456@
+          maxLength: 50
+          minLength: 3
+      required:
+      - email
+      - password
+    CommonResponseTokenResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/TokenResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    TokenResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          description: "JWT, выданный при входе"
+          example: eyJhbGciOiJIUzI1NiJ9...
+    ClientLoginRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          description: Номер телефона в российском формате
+          example: "+79001234567"
+        code:
+          type: string
+          description: Код из SMS
+          example: "123456"
+          minLength: 1
+      required:
+      - code
+    SmsCodeRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          description: Номер телефона в российском формате
+          example: "+70061234567"
+    CommonResponseString:
+      type: object
+      properties:
+        data:
+          type: string
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    ClientRegistrationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Имя
+          example: Иван
+          minLength: 1
+        surname:
+          type: string
+          description: Фамилия
+          example: Иванов
+          minLength: 1
+        midname:
+          type: string
+          description: Отчество (необязательно)
+          example: Иванович
+        phone:
+          type: string
+          description: Номер телефона в российском формате
+          example: "+79001234567"
+      required:
+      - name
+      - surname
+    ClientResponse:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Имя
+          example: Иван
+        surname:
+          type: string
+          description: Фамилия
+          example: Иванов
+        phone:
+          type: string
+          description: Номер телефона
+          example: "+79001234567"
+        status:
+          type: string
+          description: Статус аккаунта
+          enum:
+          - ACTIVE
+          - BLOCKED
+          example: ACTIVE
+    CommonResponseClientResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/ClientResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    EmployeeRegistrationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Имя
+          example: Иван
+          minLength: 1
+        surname:
+          type: string
+          description: Фамилия
+          example: Иванов
+          minLength: 1
+        midname:
+          type: string
+          description: Отчество (необязательно)
+          example: Иванович
+        email:
+          type: string
+          format: email
+          description: Email сотрудника
+          example: ivanov@gmail.com
+          minLength: 1
+      required:
+      - email
+      - name
+      - surname
+    CommonResponseEmployeeResponse:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/EmployeeResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    EmployeeResponse:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Имя
+          example: Иван
+        surname:
+          type: string
+          description: Фамилия
+          example: Иванов
+        email:
+          type: string
+          description: Email
+          example: ivanov@gmail.com
+        role:
+          type: string
+          description: Роль
+          enum:
+          - ROLE_USER
+          - ROLE_EMPLOYEE
+          - ROLE_ADMIN
+          example: ROLE_EMPLOYEE
+        status:
+          type: string
+          description: Статус аккаунта
+          enum:
+          - ACTIVE
+          - BLOCKED
+          example: ACTIVE
+        tempPassword:
+          type: string
+          description: "Временный пароль, возвращается только при создании"
+          example: aB3xK9mP
+    ChangePasswordRequest:
+      type: object
+      properties:
+        oldPassword:
+          type: string
+          description: Текущий пароль
+          example: OldPass123!
+          maxLength: 50
+          minLength: 3
+        newPassword:
+          type: string
+          description: Новый пароль
+          example: NewPass456@
+          maxLength: 50
+          minLength: 3
+      required:
+      - newPassword
+      - oldPassword
+    SetInitialPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          description: Email сотрудника
+          example: ivanov@gmail.com
+          minLength: 1
+        tempPassword:
+          type: string
+          description: Временный пароль
+          example: Temp12345
+          minLength: 1
+        newPassword:
+          type: string
+          description: Новый пароль
+          example: NewPass456@
+          maxLength: 50
+          minLength: 3
+      required:
+      - email
+      - newPassword
+      - tempPassword
+    CommonResponseListRefundDetailResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/RefundDetailResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    BillingAttemptResponse:
+      type: object
+      properties:
+        attemptNumber:
+          type: integer
+          format: int32
+          description: Номер попытки списания
+          example: 1
+        status:
+          type: string
+          description: Статус попытки
+          enum:
+          - PENDING
+          - SUCCEEDED
+          - FAILED
+          example: SUCCEEDED
+        errorMessage:
+          type: string
+          description: Сообщение об ошибке при неудачной попытке
+          example: Card declined
+        amount:
+          type: number
+          description: Сумма списания
+          example: 9.99
+        currency:
+          type: string
+          description: Валюта
+          enum:
+          - RUB
+          - USD
+          - EUR
+          example: USD
+        subscriptionType:
+          type: string
+          description: Тип подписки
+          enum:
+          - BASIC
+          - PREMIUM
+          example: BASIC
+        scheduledAt:
+          type: string
+          format: date-time
+          description: Дата и время запланированного списания
+          example: 2026-03-05T03:10:02.606315
+        executedAt:
+          type: string
+          format: date-time
+          description: Дата и время фактического списания
+          example: 2026-03-05T03:10:02.606315
+        periodEnd:
+          type: string
+          format: date-time
+          description: Дата окончания оплаченного периода
+          example: 2026-03-05T03:10:02.606315
+    CommonResponseListBillingAttemptResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/BillingAttemptResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+    CommonResponseListSavedCardResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedCardResponse"
+        status:
+          type: string
+          enum:
+          - SUCCESS
+          - ERROR
+        problemDetail:
+          $ref: "#/components/schemas/ProblemDetail"
+        timestamp:
+          type: string
+          format: date-time
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      description: "JWT в HttpOnly cookie, которую сервер устанавливает после вход\
+        а."
+      name: auth_token
+      in: cookie
