@@ -21,7 +21,16 @@ import java.util.List;
 @Configuration
 public class OpenApiConfig {
 
+    private static final String API_TITLE = "Payment Service API";
+    private static final String API_VERSION = "1.0.0";
+    private static final String CONTACT_NAME = "Vladimir — GitHub";
+    private static final String CONTACT_URL = "https://github.com/Vldr22/PaymentService";
     private static final String DESCRIPTION_RESOURCE = "swagger-description.md";
+    private static final String SECURITY_SCHEME_NAME = "bearerAuth";
+    private static final String SECURITY_SCHEME = "bearer";
+    private static final String BEARER_FORMAT = "JWT";
+    private static final String JWT_DESCRIPTION =
+            "JWT токен, полученный через SMS верификацию для клиента или через email + пароль для сотрудника";
 
     @Bean
     public OpenAPI openAPI() throws IOException {
@@ -30,20 +39,20 @@ public class OpenApiConfig {
 
         return new OpenAPI()
                 .info(new Info()
-                        .title("Payment Service API")
+                        .title(API_TITLE)
                         .description(description)
-                        .version("1.0.0")
+                        .version(API_VERSION)
                         .contact(new Contact()
-                                .name("Vladimir — GitHub")
-                                .url("https://github.com/Vldr22/PaymentService")))
-                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
+                                .name(CONTACT_NAME)
+                                .url(CONTACT_URL)))
+                .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME_NAME))
                 .components(new Components()
-                        .addSecuritySchemes("bearerAuth", new SecurityScheme()
-                                .name("bearerAuth")
+                        .addSecuritySchemes(SECURITY_SCHEME_NAME, new SecurityScheme()
+                                .name(SECURITY_SCHEME_NAME)
                                 .type(SecurityScheme.Type.HTTP)
-                                .scheme("bearer")
-                                .bearerFormat("JWT")
-                                .description("JWT токен, полученный через SMS верификацию для клиента или через email + пароль для сотрудника")))
+                                .scheme(SECURITY_SCHEME)
+                                .bearerFormat(BEARER_FORMAT)
+                                .description(JWT_DESCRIPTION)))
                 .tags(List.of(
                         new Tag().name("Auth").description("Регистрация и SMS верификация клиентов, вход сотрудников, выход"),
                         new Tag().name("Payments").description("Создание, подтверждение и возврат Stripe платежей"),
