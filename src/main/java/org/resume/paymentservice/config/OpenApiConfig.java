@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import static org.resume.paymentservice.contants.SecurityConstants.COOKIE_NAME;
+
 /**
  * Настраивает описание API и схему аутентификации для Swagger UI.
  */
@@ -26,11 +28,8 @@ public class OpenApiConfig {
     private static final String CONTACT_NAME = "Vladimir — GitHub";
     private static final String CONTACT_URL = "https://github.com/Vldr22/PaymentService";
     private static final String DESCRIPTION_RESOURCE = "swagger-description.md";
-    private static final String SECURITY_SCHEME_NAME = "bearerAuth";
-    private static final String SECURITY_SCHEME = "bearer";
-    private static final String BEARER_FORMAT = "JWT";
-    private static final String JWT_DESCRIPTION =
-            "JWT токен, полученный через SMS верификацию для клиента или через email + пароль для сотрудника";
+    private static final String SECURITY_SCHEME_NAME = "cookieAuth";
+    private static final String JWT_DESCRIPTION = "JWT в HttpOnly cookie, которую сервер устанавливает после входа.";
 
     @Bean
     public OpenAPI openAPI() throws IOException {
@@ -48,10 +47,9 @@ public class OpenApiConfig {
                 .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME_NAME))
                 .components(new Components()
                         .addSecuritySchemes(SECURITY_SCHEME_NAME, new SecurityScheme()
-                                .name(SECURITY_SCHEME_NAME)
-                                .type(SecurityScheme.Type.HTTP)
-                                .scheme(SECURITY_SCHEME)
-                                .bearerFormat(BEARER_FORMAT)
+                                .name(COOKIE_NAME)
+                                .type(SecurityScheme.Type.APIKEY)
+                                .in(SecurityScheme.In.COOKIE)
                                 .description(JWT_DESCRIPTION)))
                 .tags(List.of(
                         new Tag().name("Auth").description("Регистрация и SMS верификация клиентов, вход сотрудников, выход"),
