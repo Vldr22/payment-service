@@ -1,4 +1,4 @@
-package org.resume.paymentservice.sheduler;
+package org.resume.paymentservice.scheduler;
 
 import com.stripe.model.PaymentIntent;
 import org.instancio.Instancio;
@@ -17,7 +17,7 @@ import org.resume.paymentservice.model.entity.BillingAttempt;
 import org.resume.paymentservice.model.entity.Subscription;
 import org.resume.paymentservice.service.payment.PaymentService;
 import org.resume.paymentservice.service.payment.StripeService;
-import org.resume.paymentservice.service.sheduler.BillingOrchestrator;
+import org.resume.paymentservice.service.scheduler.BillingOrchestrator;
 import org.resume.paymentservice.service.subscription.BillingAttemptService;
 import org.resume.paymentservice.service.subscription.SubscriptionService;
 

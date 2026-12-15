@@ -7,17 +7,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.resume.paymentservice.contants.ApiPaths;
+import org.resume.paymentservice.constants.ApiPaths;
 import org.resume.paymentservice.model.dto.CommonResponse;
 import org.resume.paymentservice.model.dto.request.*;
 import org.resume.paymentservice.model.dto.response.ClientResponse;
 import org.resume.paymentservice.model.dto.response.TokenResponse;
 import org.resume.paymentservice.service.facade.AuthFacadeService;
-import org.resume.paymentservice.contants.SuccessMessages;
+import org.resume.paymentservice.constants.SuccessMessages;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import static org.resume.paymentservice.contants.SecurityConstants.COOKIE_NAME;
+import static org.resume.paymentservice.constants.SecurityConstants.COOKIE_NAME;
 
 @Tag(name = "Auth")
 @RestController

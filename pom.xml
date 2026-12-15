@@ -232,7 +232,7 @@
                         <include>org/resume/paymentservice/service/**</include>
                     </includes>
                     <excludes>
-                        <exclude>org/resume/paymentservice/service/sheduler/**</exclude>
+                        <exclude>org/resume/paymentservice/service/scheduler/**</exclude>
                     </excludes>
                 </configuration>
                 <executions>

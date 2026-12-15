@@ -13,7 +13,7 @@ import org.resume.paymentservice.exception.VerificationException;
 import org.resume.paymentservice.properties.VerificationProperties;
 import org.resume.paymentservice.service.verification.SmsSender;
 import org.resume.paymentservice.service.verification.VerificationCodeService;
-import org.resume.paymentservice.contants.ErrorMessages;
+import org.resume.paymentservice.constants.ErrorMessages;
 
 import java.time.Duration;
 

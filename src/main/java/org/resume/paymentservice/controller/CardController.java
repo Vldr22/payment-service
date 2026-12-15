@@ -6,12 +6,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.resume.paymentservice.contants.ApiPaths;
+import org.resume.paymentservice.constants.ApiPaths;
 import org.resume.paymentservice.model.dto.CommonResponse;
 import org.resume.paymentservice.model.dto.request.AddCardRequest;
 import org.resume.paymentservice.model.dto.response.SavedCardResponse;
 import org.resume.paymentservice.service.facade.CardFacadeService;
-import org.resume.paymentservice.contants.SuccessMessages;
+import org.resume.paymentservice.constants.SuccessMessages;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;

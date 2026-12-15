@@ -1,7 +1,7 @@
 package org.resume.paymentservice.exception;
 
 import lombok.Getter;
-import org.resume.paymentservice.contants.ErrorMessages;
+import org.resume.paymentservice.constants.ErrorMessages;
 
 /**
  * Обозначает недопустимую операцию с платежом или заявкой на возврат в текущем статусе.

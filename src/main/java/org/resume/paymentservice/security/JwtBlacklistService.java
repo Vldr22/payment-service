@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 
-import static org.resume.paymentservice.contants.SecurityConstants.BLACKLIST_PREFIX;
+import static org.resume.paymentservice.constants.SecurityConstants.BLACKLIST_PREFIX;
 
 /**
  * Хранит идентификаторы отозванных JWT в Redis.

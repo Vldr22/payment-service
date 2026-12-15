@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import static org.resume.paymentservice.contants.SecurityConstants.COOKIE_NAME;
+import static org.resume.paymentservice.constants.SecurityConstants.COOKIE_NAME;
 
 /**
  * Настраивает описание API и схему аутентификации для Swagger UI.

@@ -2,7 +2,7 @@ package org.resume.paymentservice.service.webhook.handler;
 
 import com.stripe.model.Event;
 import lombok.RequiredArgsConstructor;
-import org.resume.paymentservice.contants.StripeEventTypes;
+import org.resume.paymentservice.constants.StripeEventTypes;
 import org.springframework.stereotype.Component;
 
 @Component

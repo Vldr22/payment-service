@@ -1,7 +1,7 @@
 package org.resume.paymentservice.exception;
 
 import lombok.Getter;
-import org.resume.paymentservice.contants.ErrorMessages;
+import org.resume.paymentservice.constants.ErrorMessages;
 
 /**
  * Обозначает ошибку проверки подписи или чтения данных события Stripe.

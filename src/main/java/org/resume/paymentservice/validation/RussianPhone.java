@@ -5,7 +5,7 @@ import jakarta.validation.Payload;
 
 import java.lang.annotation.*;
 
-import static org.resume.paymentservice.contants.ErrorMessages.INVALID_PHONE_NUMBER;
+import static org.resume.paymentservice.constants.ErrorMessages.INVALID_PHONE_NUMBER;
 
 /**
  * Требует указать российский номер телефона.

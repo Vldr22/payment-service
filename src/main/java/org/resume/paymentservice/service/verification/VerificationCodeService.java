@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 
-import static org.resume.paymentservice.contants.VerificationConstants.*;
+import static org.resume.paymentservice.constants.VerificationConstants.*;
 
 /**
  * Выдаёт и проверяет одноразовые SMS-коды с ограничением числа попыток.

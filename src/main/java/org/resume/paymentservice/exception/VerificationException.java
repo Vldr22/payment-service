@@ -1,7 +1,7 @@
 package org.resume.paymentservice.exception;
 
 import lombok.Getter;
-import org.resume.paymentservice.contants.ErrorMessages;
+import org.resume.paymentservice.constants.ErrorMessages;
 
 /**
  * Обозначает ошибку проверки SMS-кода или исчерпание попыток ввода.

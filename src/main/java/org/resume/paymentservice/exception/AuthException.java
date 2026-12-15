@@ -1,6 +1,6 @@
 package org.resume.paymentservice.exception;
 
-import org.resume.paymentservice.contants.ErrorMessages;
+import org.resume.paymentservice.constants.ErrorMessages;
 
 /**
  * Обозначает неверные учётные данные или необходимость сменить пароль при входе.

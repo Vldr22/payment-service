@@ -1,4 +1,4 @@
-package org.resume.paymentservice.contants;
+package org.resume.paymentservice.constants;
 
 import lombok.experimental.UtilityClass;
 

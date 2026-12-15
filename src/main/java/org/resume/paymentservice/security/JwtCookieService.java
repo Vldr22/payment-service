@@ -10,14 +10,14 @@ import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
 
-import static org.resume.paymentservice.contants.SecurityConstants.COOKIE_NAME;
+import static org.resume.paymentservice.constants.SecurityConstants.COOKIE_NAME;
 
 /**
  * Управляет cookie, в которой передаётся JWT.
  */
 @Service
 @RequiredArgsConstructor
-public class JwtCookeService {
+public class JwtCookieService {
 
     private final JwtProperties jwtProperties;
 

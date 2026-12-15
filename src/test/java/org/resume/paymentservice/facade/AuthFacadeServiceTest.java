@@ -16,7 +16,7 @@ import org.resume.paymentservice.model.dto.response.TokenResponse;
 import org.resume.paymentservice.model.entity.Staff;
 import org.resume.paymentservice.model.entity.User;
 import org.resume.paymentservice.security.JwtBlacklistService;
-import org.resume.paymentservice.security.JwtCookeService;
+import org.resume.paymentservice.security.JwtCookieService;
 import org.resume.paymentservice.security.JwtService;
 import org.resume.paymentservice.service.facade.AuthFacadeService;
 import org.resume.paymentservice.service.user.StaffService;
@@ -50,7 +50,7 @@ class AuthFacadeServiceTest {
     private JwtService jwtService;
 
     @Mock
-    private JwtCookeService jwtCookeService;
+    private JwtCookieService jwtCookieService;
 
     @Mock
     private JwtBlacklistService jwtBlacklistService;
@@ -126,7 +126,7 @@ class AuthFacadeServiceTest {
         // then
         assertThat(result.token()).isEqualTo(TOKEN);
         verify(verificationCodeService).verifyCode(any(), any());
-        verify(jwtCookeService).setAuthCookie(any(), any());
+        verify(jwtCookieService).setAuthCookie(any(), any());
     }
 
     @Test
@@ -162,7 +162,7 @@ class AuthFacadeServiceTest {
 
         // then
         assertThat(result.token()).isEqualTo(TOKEN);
-        verify(jwtCookeService).setAuthCookie(any(), any());
+        verify(jwtCookieService).setAuthCookie(any(), any());
     }
 
     @Test
@@ -207,6 +207,6 @@ class AuthFacadeServiceTest {
 
         // then
         verify(jwtBlacklistService).addToBlacklist(TOKEN_ID, 22L);
-        verify(jwtCookeService).clearAuthCookie(httpServletResponse);
+        verify(jwtCookieService).clearAuthCookie(httpServletResponse);
     }
 }

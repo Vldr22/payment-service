@@ -15,7 +15,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.UUID;
 
-import static org.resume.paymentservice.contants.SecurityConstants.CLAIM_ROLE;
+import static org.resume.paymentservice.constants.SecurityConstants.CLAIM_ROLE;
 
 /**
  * Выпускает JWT и проверяет подпись и срок действия при чтении данных токена.

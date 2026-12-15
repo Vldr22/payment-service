@@ -2,7 +2,7 @@ package org.resume.paymentservice.service.webhook.handler;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.resume.paymentservice.contants.BillingConstants;
+import org.resume.paymentservice.constants.BillingConstants;
 import org.resume.paymentservice.model.entity.BillingAttempt;
 import org.resume.paymentservice.model.entity.Payment;
 import org.resume.paymentservice.model.entity.Subscription;
